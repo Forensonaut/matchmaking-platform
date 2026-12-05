@@ -65,6 +65,7 @@ export default function Home() {
   const [showPrivacyInfo, setShowPrivacyInfo] = useState(false);
   const [planTier, setPlanTier] = useState<"Free" | "Premium">("Free");
   const [trialSelected, setTrialSelected] = useState(false);
+  const [researchUsage, setResearchUsage] = useState<{month:string;count:number}>({month:new Date().toISOString().slice(0,7),count:0});
   const [screen, setScreen] = useState<Screen>("Discover");
   const [brief, setBrief] = useState<EventBrief>(initial);
   const [saved, setSaved] = useState<string[]>([]);
@@ -144,6 +145,7 @@ export default function Home() {
         if (Array.isArray(workspace.customOrgs)) setCustomOrgs(workspace.customOrgs.filter((o:any)=>!new Set(["Northstar Cloud","GreenGrid Energy","Founders Network","Orbit Foundry","BrightPath Learning","Northern Makers Guild","Responsible AI Lab","Impact Collective","Pixel Studio","Data for Good","Civic Futures"]).has(String(o?.name||""))));
         if (workspace.planTier === "Free" || workspace.planTier === "Premium") setPlanTier(workspace.planTier);
         if (typeof workspace.trialSelected === "boolean") setTrialSelected(workspace.trialSelected);
+        if (workspace.researchUsage && typeof workspace.researchUsage.count === "number") { const month=new Date().toISOString().slice(0,7); setResearchUsage(workspace.researchUsage.month===month?workspace.researchUsage:{month,count:0}); }
         if (workspace.contactNotes) setContactNotes(workspace.contactNotes);
       }
       setHydrated(true);
@@ -154,7 +156,7 @@ export default function Home() {
 
   useEffect(() => {
     if (!supabase || !authUser || !hydrated) return;
-    const workspace = { brief, saved, stages, feedback: feedbackReasons, customOrgs, contactNotes, planTier, trialSelected };
+    const workspace = { brief, saved, stages, feedback: feedbackReasons, customOrgs, contactNotes, planTier, trialSelected, researchUsage };
     const timeout = window.setTimeout(async () => {
       const { error } = await supabase.from("workspace_state").upsert(
         { user_id: authUser.id, workspace, updated_at: new Date().toISOString() },
@@ -164,7 +166,7 @@ export default function Home() {
       else setSyncError("");
     }, 700);
     return () => window.clearTimeout(timeout);
-  }, [supabase, authUser, hydrated, brief, saved, stages, feedbackReasons, customOrgs, contactNotes, planTier, trialSelected]);
+  }, [supabase, authUser, hydrated, brief, saved, stages, feedbackReasons, customOrgs, contactNotes, planTier, trialSelected, researchUsage]);
 
   async function signInWithGoogle() {
     if (!supabase) return;
@@ -210,6 +212,10 @@ export default function Home() {
     { label: "Overview", icon: "◫" }, { label: "Research", icon: "⌕", hint: "LIVE" }, { label: "Discover", icon: "⌕" }, { label: "Organisations", icon: "▦" }, { label: "Pipeline", icon: "⇢", hint: String(pipeline.length) }, { label: "Event brief", icon: "▤" }, { label: "Settings", icon: "⚙" }
   ];
   async function runResearch(searchText = researchQuery) {
+    const month=new Date().toISOString().slice(0,7);
+    const used=researchUsage.month===month?researchUsage.count:0;
+    const limit=planTier==="Premium"?30:5;
+    if(used>=limit){setResearchError("You have used this month's "+limit+" "+planTier+" research searches. "+(planTier==="Free"?"Choose Premium in Settings for the higher demo allowance.":"Your demo allowance resets next month."));return;}
     if (!searchText.trim()) { setResearchError("Complete your event criteria before searching."); return; }
     setResearchLoading(true); setResearchError(""); setResearchResults([]); setResearchProfile(null);
     try {
@@ -226,7 +232,7 @@ export default function Home() {
           : "The research server returned an unreadable response.");
       }
       if (!response.ok) throw new Error(data.error || "Research request failed (HTTP " + response.status + ").");
-      setResearchResults(data.results || []); setResearchMeta({searchedAt:data.searchedAt,query:data.query}); setScreen("Research"); if(data.results?.length) await buildEvidenceProfiles(data.results, searchText);
+      setResearchResults(data.results || []); setResearchMeta({searchedAt:data.searchedAt,query:data.query}); setResearchUsage({month,count:used+1}); setScreen("Research"); if(data.results?.length) await buildEvidenceProfiles(data.results, searchText);
       if (!data.results?.length) setResearchError("No results were returned. Try a broader or more specific query.");
     } catch (error) { setResearchError(error instanceof Error ? error.message : "Research request failed."); }
     finally { setResearchLoading(false); }
