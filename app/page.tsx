@@ -73,6 +73,13 @@ export default function Home() {
   function update(key: keyof EventBrief, value: string) { setBrief(current => ({ ...current, [key]: value })); }
   function save(id: string) { setSaved(current => current.includes(id) ? current.filter(x => x !== id) : [...current, id]); }
   function go(next: Screen) { setScreen(next); setSelected(null); }
+  function exportPipeline() {
+    const rows = [["Organisation","Category","Support","Pipeline stage","Estimated fit"], ...pipeline.map(o => [o.name,o.type,o.support,stages[o.id],String(rankedOrgs.find(x=>x.id===o.id)?.fit ?? o.fit)])];
+    const csv = rows.map(row => row.map(value => '"' + value.replace(/"/g, '""') + '"').join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8;"}));
+    const link = document.createElement("a"); link.href = url; link.download = "matchwork-partnership-pipeline.csv"; link.click(); URL.revokeObjectURL(url);
+    notify("Pipeline exported as CSV");
+  }
 
   return (
     <main className="workspace">
@@ -113,7 +120,7 @@ export default function Home() {
           </>}
 
           {screen === "Pipeline" && <>
-            <div className="page-heading"><div><p className="eyebrow">RELATIONSHIP MANAGEMENT</p><h1>Partnership pipeline.</h1><p className="subheading">From first shortlist to a confirmed collaboration.</p></div><Button onClick={()=>go("Discover")}>＋ Add a partner</Button></div>
+            <div className="page-heading"><div><p className="eyebrow">RELATIONSHIP MANAGEMENT</p><h1>Partnership pipeline.</h1><p className="subheading">From first shortlist to a confirmed collaboration.</p></div><div className="heading-actions"><Button variant="secondary" onClick={exportPipeline}>↓ Export CSV</Button><Button onClick={()=>go("Discover")}>＋ Add a partner</Button></div></div>
             <div className="pipeline-board">{(["Shortlisted","Contacted","In conversation","Confirmed"] as Stage[]).map((stage,i)=><section className="pipeline-column" key={stage}><div className="column-heading"><span className={`stage-dot stage-${i}`}/><strong>{stage}</strong><em>{pipeline.filter(o=>stages[o.id]===stage).length}</em></div>{pipeline.filter(o=>stages[o.id]===stage).map(o=><article className="pipeline-card" key={o.id}><div className="pipeline-card-head"><Avatar org={o} small/><button className="row-arrow" onClick={()=>{go("Organisations");setSelected(o.id);}}>↗</button></div><strong>{o.name}</strong><small>{o.type}</small><p>{o.support}</p><button className="pipeline-draft" onClick={()=>draftIntro(o.id)}>✉ Draft introduction</button><label>Update stage<select value={stages[o.id]} onChange={e=>setStages(current=>({...current,[o.id]:e.target.value as Stage}))}>{(["Shortlisted","Contacted","In conversation","Confirmed"] as Stage[]).map(s=><option key={s}>{s}</option>)}</select></label></article>)}</section>)}</div><p className="demo-note"><span>ⓘ</span> Pipeline stages are saved in this browser on this device. No outreach has been sent.</p>
           </>}
 
