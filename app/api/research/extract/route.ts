@@ -10,7 +10,7 @@ const clean = (s:string) => s.replace(/\s+/g," ").trim();
 const hostOf = (u:string) => { try { return new URL(u).hostname.replace(/^www\./,""); } catch { return ""; } };
 function sentences(s:string) { return (s.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[]).map(clean).filter(x=>x.length>45); }
 function classify(title:string,text:string):"Person"|"Organisation"|"Source" { const t=(title+" "+text.slice(0,1200)).toLowerCase(); if (/\b(professor|dr\.?|researcher|founder|chief executive|ceo|director|lecturer|principal investigator|head of)\b/.test(t)) return "Person"; if (/\b(company|organisation|organization|university|institute|laboratory|lab|foundation|corporation|inc|ltd|limited|plc|association|society)\b/.test(t)) return "Organisation"; return "Source"; }
-function limitSummary(value:string,max=360) { const parts=sentences(clean(value)); let out=parts.slice(0,2).join(" "); if(!out) out=clean(value); if(out.length>max) out=out.slice(0,max-1).replace(/\\s+\\S*$/,"")+"…"; return out; }
+function limitSummary(value:string,max=360) { const parts=sentences(clean(value)); let out=parts.slice(0,2).join(" "); if(!out) out=clean(value); if(out.length>max) out=out.slice(0,max-1).replace(/\s+\S*$/,"")+"…"; return out; }
 function makeSummary(text:string,brief:string) { const ss=sentences(text).filter(x=>!/(cookie|privacy policy|subscribe|all rights reserved|skip to content|menu|javascript)/i.test(x)).slice(0,80); const tokens=[...new Set(brief.toLowerCase().split(/[^a-z0-9+#]+/).filter(x=>x.length>3))].slice(0,60); const ranked=ss.map((s,i)=>({s,i,score:tokens.reduce((n,t)=>n+(s.toLowerCase().includes(t)?1:0),0)})).sort((a,b)=>b.score-a.score||a.i-b.i); const chosen=ranked.slice(0,2).sort((a,b)=>a.i-b.i).map(x=>x.s).join(" ") || ss.slice(0,2).join(" "); return limitSummary(chosen,260); }
 async function generateAiSummary(text:string,brief:string,title:string) {
  const key=process.env.GEMINI_API_KEY;
@@ -35,7 +35,8 @@ async function generateAiSummary(text:string,brief:string,title:string) {
  }
  throw new Error(lastError+" Tried Gemini Flash model fallbacks. Check that your API key has access to the Gemini Developer API.");
 }
-function relevantEvidence(text:string,brief:string) { const tokens=[...new Set(brief.toLowerCase().split(/[^a-z0-9+#]+/).filter(x=>x.length>4))].slice(0,60); return sentences(text).map((s,i)=>({text:s,index:i,score:tokens.reduce((n,t)=>n+(s.toLowerCase().includes(t)?1:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,3); }
+function evidenceExcerpt(value:string,maxWords=28) { const cleaned=clean(value).replace(/https?:\\/\\/\\S+/g,"[link]").replace(/\\s*#\\s*/g," ").replace(/\\s+/g," ").trim(); const words=cleaned.split(" "); return words.length>maxWords?words.slice(0,maxWords).join(" ")+"…":cleaned; }
+function relevantEvidence(text:string,brief:string) { const tokens=[...new Set(brief.toLowerCase().split(/[^a-z0-9+#]+/).filter(x=>x.length>4))].slice(0,60); return sentences(text).map((s,i)=>({text:s,index:i,score:tokens.reduce((n,t)=>n+(s.toLowerCase().includes(t)?1:0),0)})).filter(x=>x.score>0&&!/(cookie|privacy policy|subscribe|all rights reserved|skip to content|javascript)/i.test(x.text)).sort((a,b)=>b.score-a.score).slice(0,3).map(x=>({...x,text:evidenceExcerpt(x.text)})); }
 export async function POST(request:NextRequest) {
  const user = await getAuthenticatedUser(request);
  if (!user) return NextResponse.json({error:"Sign in to extract research."},{status:401});
