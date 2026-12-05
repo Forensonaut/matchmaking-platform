@@ -76,3 +76,28 @@ Each research request runs several complementary Tavily searches, de-duplicates 
 The API route is `app/api/research/route.ts`. It uses Tavily's REST Search endpoint directly and keeps the API key on the server. Search is dynamic and uncached. Tavily's own API coverage, indexing, quotas and site access restrictions apply.
 
 **Deployment security:** before making the research endpoint public, add authentication or an access gate and per-user rate limits/budget controls to prevent API-key credit abuse. Do not expose the endpoint as an unrestricted public search proxy.
+
+
+## Research relevance, profiles and outreach (updated 5 Dec 2026)
+
+### How live results are ranked
+- Three complementary Tavily searches discover candidate pages.
+- URLs are de-duplicated and each result is scored against terms from the user's research brief and event partner requirements.
+- The relevance score is a transparent lexical estimate: term coverage plus a small exact-phrase boost. Tavily's own relevance score is only a tie-breaker.
+- Results are labelled Strong match (55+), Potential match (25–54), or Weak match (below 25). Weak matches remain visible rather than being silently discarded.
+- This is not semantic AI judgement. Scores can be low for relevant pages that use different terminology and high for pages that repeat keywords without being a useful prospect.
+
+### Extraction and saving
+- The profile action extracts every returned search result in batches of up to 12 URLs per Tavily Extract request.
+- Cards show an overview, relevance terms, expertise signals, possible contribution signals, public contact details found in extracted text, evidence excerpts and source URLs.
+- Identity grouping is based on display-name matching only; multiple pages with the same name are not proof of the same entity.
+- Outreach drafts show the intended recipient/contact route, subject, purpose and research context. They are editable and copied manually; Matchwork does not send email.
+- **Add to Organisations** adds the research lead to the current browser workspace and places it in the Shortlisted pipeline stage.
+- At present, this save uses browser localStorage. It is not yet a shared Supabase database record and will not sync across browsers or users.
+
+### Deployment and API-key ownership
+- Tavily calls are made only from server-side Next.js API routes. The browser never receives the Tavily secret.
+- For a single-owner deployment, configure `TAVILY_API_KEY` in the hosting provider's server environment variables (for example, Vercel Project → Settings → Environment Variables), then redeploy. Do not commit the key or expose it with a `NEXT_PUBLIC_` prefix.
+- The deployed app uses the configured server key for all users. That means the account owner pays for usage and must monitor quotas. A public deployment must add authentication, per-user rate limits, usage metering and abuse protection before being opened broadly; otherwise visitors could consume the owner's Tavily credits.
+- For a multi-customer SaaS, choose a deliberate billing model: platform-owned provider key with per-account quotas and cost controls, or customer-provided keys stored encrypted server-side. Never ask users to paste provider secrets into browser code or store them in localStorage.
+- Supabase is currently a schema/dependency only. Authentication, RLS policies and database persistence are not wired into the app yet. The next persistence milestone is to save organisations, sources/evidence, contacts, outreach drafts and pipeline state into owner-scoped Supabase tables after auth and row-level security are implemented and tested.
