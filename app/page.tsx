@@ -64,6 +64,7 @@ export default function Home() {
   const [privacyConsent, setPrivacyConsent] = useState(false);
   const [showPrivacyInfo, setShowPrivacyInfo] = useState(false);
   const [planTier, setPlanTier] = useState<"Free" | "Premium">("Free");
+  const [workspaceName, setWorkspaceName] = useState("Personal workspace");
   const [trialSelected, setTrialSelected] = useState(false);
   const [researchUsage, setResearchUsage] = useState<{month:string;count:number}>({month:new Date().toISOString().slice(0,7),count:0});
   const [screen, setScreen] = useState<Screen>("Discover");
@@ -136,6 +137,8 @@ export default function Home() {
         return;
       }
       const workspace = data?.workspace as any;
+      const metadataName = String(authUser.user_metadata?.full_name || authUser.user_metadata?.name || "").trim();
+      setWorkspaceName(typeof workspace?.workspaceName === "string" && workspace.workspaceName.trim() ? workspace.workspaceName : (metadataName ? metadataName + "'s workspace" : "Personal workspace"));
       if (workspace && typeof workspace === "object") {
         if (workspace.brief && workspace.brief.name !== "Manchester Tech & Innovation Summit") setBrief(workspace.brief);
         const demoIds = new Set(["northstar","greengrid","founders","data","civic","orbit","brightpath","northern","responsible","impact","pixel"]);
@@ -156,7 +159,7 @@ export default function Home() {
 
   useEffect(() => {
     if (!supabase || !authUser || !hydrated) return;
-    const workspace = { brief, saved, stages, feedback: feedbackReasons, customOrgs, contactNotes, planTier, trialSelected, researchUsage };
+    const workspace = { brief, saved, stages, feedback: feedbackReasons, customOrgs, contactNotes, planTier, trialSelected, researchUsage, workspaceName };
     const timeout = window.setTimeout(async () => {
       const { error } = await supabase.from("workspace_state").upsert(
         { user_id: authUser.id, workspace, updated_at: new Date().toISOString() },
@@ -166,7 +169,7 @@ export default function Home() {
       else setSyncError("");
     }, 700);
     return () => window.clearTimeout(timeout);
-  }, [supabase, authUser, hydrated, brief, saved, stages, feedbackReasons, customOrgs, contactNotes, planTier, trialSelected, researchUsage]);
+  }, [supabase, authUser, hydrated, brief, saved, stages, feedbackReasons, customOrgs, contactNotes, planTier, trialSelected, researchUsage, workspaceName]);
 
   async function signInWithGoogle() {
     if (!supabase) return;
@@ -287,6 +290,14 @@ export default function Home() {
     setDraftMessage(message);
     setComposerOrg("research-outreach");
   }
+const premiumInterestUrl = process.env.NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL;
+  function openPremiumInterest(startTrial = false) {
+    if (startTrial) setTrialSelected(true);
+    setPlanTier("Premium");
+    if (!premiumInterestUrl) { notify("Add NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL in Vercel to enable the Premium interest form."); return; }
+    window.open(premiumInterestUrl, "_blank", "noopener,noreferrer");
+    notify("Premium interest form opened — no payment will be taken.");
+  }
   function update(key: keyof EventBrief, value: string) { setBrief(current => ({ ...current, [key]: value })); }
   function save(id: string) { setSaved(current => current.includes(id) ? current.filter(x => x !== id) : [...current, id]); }
   function go(next: Screen) { setScreen(next); setSelected(null); }
@@ -346,7 +357,7 @@ export default function Home() {
     <main className="workspace">
       <aside className="sidebar">
         <a href="/landing" className="brand-lockup"><Mark>m</Mark><span><strong>matchwork</strong><small>PARTNERSHIP INTELLIGENCE</small></span></a>
-        <div className="workspace-switch"><span className="workspace-avatar">MT</span><span><strong>Manchester Tech Society</strong><small>Workspace</small></span><span className="switch-chevron">⌄</span></div>
+        <button type="button" className="workspace-switch" onClick={()=>go("Settings")} aria-label="Edit workspace name"><span className="workspace-avatar">{workspaceName.split(/\\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"W"}</span><span><strong>{workspaceName}</strong><small>Private workspace · Edit in Settings</small></span><span className="switch-chevron">⌄</span></button>
         <p className="nav-caption">WORKSPACE</p>
         <nav className="side-nav">{nav.map(item => <button key={item.label} onClick={() => go(item.label)} className={screen === item.label ? "nav-item active" : "nav-item"}><span className="nav-icon">{item.icon}</span><span>{item.label}</span>{item.hint && <em>{item.hint}</em>}</button>)}</nav>
         <div className="sidebar-bottom">
@@ -426,9 +437,10 @@ export default function Home() {
 
           {screen === "Settings" && <>
             <div className="page-heading"><div><p className="eyebrow">ACCOUNT & PREFERENCES</p><h1>Settings.</h1><p className="subheading">Manage your workspace, privacy and demonstration plan.</p></div><span className="saved-indicator">{planTier} plan selected</span></div>
+            <section className="panel-card settings-panel"><div className="settings-section-head"><div><h2>Workspace identity</h2><p>Choose the name shown in your sidebar. This is your private workspace, not a shared Manchester Tech Society account.</p></div></div><label className="form-field settings-workspace-name"><span>Workspace name</span><input value={workspaceName} onChange={e=>setWorkspaceName(e.target.value.slice(0,60))} maxLength={60} placeholder="e.g. My organisation workspace"/></label></section>
             <section className="panel-card settings-panel"><div className="settings-section-head"><div><h2>Your plan</h2><p>Choose the Matchwork experience to preview. These plans are not connected to billing.</p></div><span className="demo-plan-tag">DEMO MODE · NO PAYMENT</span></div>
               <div className="plan-grid"><article className={planTier==="Free"?"plan-card selected":"plan-card"}><div className="plan-card-head"><div><p className="eyebrow">STARTER</p><h3>Free</h3></div><strong>£0<span>/month</span></strong></div><p className="plan-description">Explore partner discovery and manage a focused shortlist.</p><ul><li>5 live research searches per month (demo allowance)</li><li>Up to 10 source pages per search</li><li>Basic fit scoring across sector, audience and role</li><li>Save up to 25 prospects</li><li>Editable outreach drafts and copy-to-clipboard</li><li>One workspace and partnership pipeline</li></ul><button className={planTier==="Free"?"button button-primary":"button button-secondary"} onClick={()=>{setPlanTier("Free");setTrialSelected(false);notify("Free plan selected — demonstration only");}}>{planTier==="Free"?"Current selection":"Choose Free"}</button></article>
-              <article className={planTier==="Premium"?"plan-card premium selected":"plan-card premium"}><div className="plan-card-head"><div><p className="eyebrow">MORE INTELLIGENCE</p><h3>Premium</h3></div><strong>£5<span>/month</span></strong></div><p className="plan-description">Everything in Free, with more research capacity and richer prospect intelligence.</p><ul><li>Everything included in Free</li><li>30 live research searches per month (proposed allowance)</li><li>Up to 24 source pages per search</li><li>AI-generated prospect overviews when AI service is available</li><li>Expanded match breakdowns and evidence summaries</li><li>Unlimited saved prospects (proposed)</li><li>CSV pipeline export and advanced shortlist filters</li></ul><button className={planTier==="Premium"?"button button-primary":"button button-secondary"} onClick={()=>{setPlanTier("Premium");setTrialSelected(false);notify("Premium selected — no payment will be taken");}}>{planTier==="Premium"?"Premium selected":"Choose Premium"}</button><button className="trial-button" onClick={()=>{setPlanTier("Premium");setTrialSelected(true);notify("One-month Premium trial selected — demo only");}}>Start 1-month free trial</button><small className="trial-note">After the trial, the proposed price is £5/month. This prototype does not collect card details, start a real trial or charge you.</small></article></div>
+              <article className={planTier==="Premium"?"plan-card premium selected":"plan-card premium"}><div className="plan-card-head"><div><p className="eyebrow">MORE INTELLIGENCE</p><h3>Premium</h3></div><strong>£5<span>/month</span></strong></div><p className="plan-description">Everything in Free, with more research capacity and richer prospect intelligence.</p><ul><li>Everything included in Free</li><li>30 live research searches per month (proposed allowance)</li><li>Up to 24 source pages per search</li><li>AI-generated prospect overviews when AI service is available</li><li>Expanded match breakdowns and evidence summaries</li><li>Unlimited saved prospects (proposed)</li><li>CSV pipeline export and advanced shortlist filters</li></ul><button className={planTier==="Premium"?"button button-primary":"button button-secondary"} onClick={()=>openPremiumInterest(false)}>{planTier==="Premium"?"Premium interest form ↗":"I’m interested in Premium ↗"}</button><button className="trial-button" onClick={()=>openPremiumInterest(true)}>Register interest in a 1-month free trial ↗</button><small className="trial-note">After the trial, the proposed price is £5/month. This prototype does not collect card details, start a real trial or charge you.</small></article></div>
               <div className="settings-note"><strong>Subscription status</strong><p>{planTier==="Premium"?(trialSelected?"Premium · one-month trial selected (visual demo)":"Premium selected (visual demo)"):"Free plan selected"}.</p><p>No payment provider is connected. Plan selection only changes this demonstration interface; no subscription or charge is created.</p></div>
             </section>
             <section className="panel-card settings-panel"><div className="settings-section-head"><div><h2>Privacy & account</h2><p>Review how your workspace information is handled.</p></div></div><div className="settings-note"><strong>Workspace data</strong><p>Your event briefs, saved prospects, notes and plan preference are stored in your user-scoped workspace. Research sources are public webpages; saved profiles should be verified before outreach.</p><p>Matchwork does not send emails or contact prospects automatically.</p></div><div className="settings-actions"><Button variant="secondary" onClick={()=>setShowPrivacyInfo(v=>!v)}>{showPrivacyInfo?"Hide consent details":"Review consent information"}</Button><Button variant="secondary" onClick={signOut}>Sign out</Button></div>{showPrivacyInfo&&<div className="privacy-detail"><strong>Account consent</strong><p>At sign-up, you agreed that Matchwork may process your account details and the event, prospect and contact information you submit to provide your private workspace and partnership research.</p><p>Your workspace is private to your signed-in account. Matchwork does not sell your information, share your private workspace with other users, or contact prospects on your behalf. Public webpages may be processed to create research summaries. You remain responsible for checking information before outreach.</p><p>To withdraw consent and stop using the workspace, sign out and contact the Matchwork operator to request account/data deletion. A self-service deletion control is not yet available in this demonstration.</p></div>}</section>
