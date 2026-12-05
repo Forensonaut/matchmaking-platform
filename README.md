@@ -23,9 +23,11 @@ Open http://localhost:3000.
 - [x] Discovery search, partner-role filters, saved-only view and sorting
 - [x] Editable outreach message drafts with copy-to-clipboard
 - [x] Partnership pipeline with CSV export
-- [x] Local persistence for event brief, shortlist, pipeline stages, feedback and user-added demo profiles
+- [x] Local persistence for event brief, shortlist, pipeline stages, feedback, user-added demo profiles and contact notes
 - [x] Eleven fictional seeded organisation profiles across multiple categories
-- [x] Add-organisation modal, workspace activity popover and demo reset
+- [x] Add, edit and delete user-created demo organisation profiles
+- [x] Per-organisation contact notes in the partnership pipeline
+- [x] Workspace activity popover and demo reset
 - [x] Initial Supabase schema
 - [ ] Supabase auth and persistence
 - [ ] Verified partner data ingestion
