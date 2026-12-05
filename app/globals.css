@@ -109,3 +109,26 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}a{color:inherit;
 .research-profile-action button{flex-shrink:0;border:0;border-radius:7px;background:#315d42;color:white;padding:11px 15px;font-size:11px;font-weight:700;cursor:pointer}.research-profile-action button:disabled{opacity:.55;cursor:wait}
 .research-profile-fields{display:grid;gap:5px;padding-top:12px;border-top:1px solid #edf1ec}.research-profile-fields strong{margin-top:6px;color:#42624b;font-size:10px}.research-profile-fields p{margin:0;color:#697a6e;font-size:10px;line-height:1.6;overflow-wrap:anywhere}.research-profile-fields a{font-size:10px;color:#34704e;text-decoration:none;overflow-wrap:anywhere}
 @media(max-width:700px){.research-profile-action{align-items:stretch;flex-direction:column}.research-profile-action button{width:100%}}
+
+/* Evidence-led partner intelligence cards */
+.intelligence-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch;margin-top:16px}
+.intelligence-card{min-width:0;display:flex;flex-direction:column;gap:13px;padding:20px;border:1px solid #e0e9df;border-radius:13px;background:#fff;box-shadow:0 5px 18px #173d2708}
+.intelligence-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.intelligence-kind{font-size:9px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#39704d;background:#edf5ec;padding:6px 8px;border-radius:5px}
+.intelligence-confidence{max-width:65%;font-size:9px;line-height:1.4;text-align:right;color:#8b7960}
+.intelligence-card h3{margin:0;color:#214733;font:750 20px/1.25 Manrope,sans-serif;overflow-wrap:anywhere}
+.intelligence-domain{margin-top:-8px;color:#89968d;font-size:10px}
+.intelligence-card section{display:grid;gap:6px}
+.intelligence-card section h4{margin:0;color:#4b6753;font-size:10px;font-weight:800;letter-spacing:.45px;text-transform:uppercase}
+.intelligence-card section p{margin:0;color:#65766a;font-size:11px;line-height:1.7;overflow-wrap:anywhere}
+.intelligence-tags{display:flex;flex-wrap:wrap;gap:6px}
+.intelligence-tags span{padding:5px 8px;border:1px solid #e5ece3;border-radius:5px;background:#f8faf7;color:#647768;font-size:9px}
+.intelligence-tags em{color:#929d94;font-size:10px}
+.intelligence-contact{display:block;width:fit-content;max-width:100%;overflow-wrap:anywhere;color:#36704c;font-size:10px;text-decoration:underline}
+.intelligence-evidence{margin-top:2px;padding-top:12px;border-top:1px solid #edf1ec}
+.intelligence-claim{padding:9px 10px;margin-top:5px;border-left:2px solid #b6cfad;background:#f8faf7}
+.intelligence-claim p{color:#586d5e!important;font-size:10px!important}
+.intelligence-claim a,.intelligence-source-link{display:inline-block;margin-top:6px;color:#34714d;font-size:9px;font-weight:700;text-decoration:none}
+.intelligence-source-link{margin-right:12px}
+.intelligence-footnote{margin-top:auto;padding-top:10px;border-top:1px solid #f0f3ef;color:#9a8870;font-size:9px;line-height:1.55}
+@media(max-width:900px){.intelligence-grid{grid-template-columns:1fr}}
