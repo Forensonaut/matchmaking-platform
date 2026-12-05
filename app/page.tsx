@@ -116,7 +116,7 @@ export default function Home() {
     if (!researchResults.length) return;
     setProfileLoading(true); setProfileError(""); setResearchProfiles([]);
     try {
-      const response = await fetch("/api/research/extract", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({urls:researchResults.slice(0,12).map(item=>item.url), brief:researchQuery}) });
+      const response = await fetch("/api/research/extract", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({sources:researchResults.slice(0,12).map(item=>({url:item.url,title:item.title})), brief:researchQuery}) });
       const raw = await response.text();
       let data: any = {};
       try { data = raw ? JSON.parse(raw) : {}; } catch { throw new Error("The extraction service returned an unreadable response."); }
