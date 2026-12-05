@@ -13,14 +13,12 @@ export async function POST(request: NextRequest) {
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid request body." }, { status: 400 }); }
   const query = String(body.query || "").trim();
   if (query.length < 8) return NextResponse.json({ error: "Enter a more specific research brief (at least 8 characters)." }, { status: 400 });
-  if (query.length > 700) return NextResponse.json({ error: "Research brief is too long (700 character maximum)." }, { status: 400 });
-
   const roles = Array.isArray(body.roles) ? body.roles.slice(0, 6).join(", ") : "";
   const searches = [
     query + (roles ? " " + roles : "") + " worldwide global people organisations official websites",
     query + " worldwide global previous events sponsors judges speakers mentors",
-    query + (location ? " " + location : "") + " university research groups academics companies professional contact"
-  ];
+    query + " worldwide global university research groups academics companies professional contact"
+  ].map(searchQuery => searchQuery.slice(0, 400));
 
   try {
     const responses = await Promise.all(searches.map(async q => {
