@@ -8,7 +8,7 @@ export default function PrivacyPage() {
     <h2>Why we process it</h2>
     <p>To authenticate you, save your private workspace, run searches you request, create prospect summaries and prepare editable outreach drafts.</p>
     <h2>External services</h2>
-    <p>When you run research, the search terms and source URLs are sent to the configured search provider. When AI summaries are enabled for your selected plan, extracted public webpage text and your event brief may be sent to Google Gemini to produce a concise summary. Do not submit sensitive personal data.</p>
+    <p>When you run research, your event brief and requirements are sent to OpenRouter for GPT-6 Luna live web research. Public source information and citations are returned to support recommendations. Do not submit sensitive personal data.</p>
     <h2>Sharing and outreach</h2>
     <p>Your private workspace is not shown to other Matchwork users. Matchwork does not send emails or contact prospects automatically. You choose whether to open an email draft or contact a source yourself.</p>
     <h2>Your choices</h2>

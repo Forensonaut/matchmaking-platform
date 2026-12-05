@@ -6,7 +6,7 @@ An event-partnership discovery MVP. Organisers describe an event and its needs; 
 - Next.js App Router, React, TypeScript
 - Tailwind CSS
 - Supabase Auth (Google OAuth) and PostgreSQL cloud persistence
-- Vercel-ready Next.js application; Tavily API credentials remain server-side
+- Vercel-ready Next.js application; OpenRouter API credentials remain server-side
 
 ## Run locally
 Requires Node.js 20.9+.
@@ -64,43 +64,39 @@ The seed data is a starting point, not a complete or exhaustive Manchester direc
 
 ## Live Partner Intelligence research
 
-The Research workspace runs live, on-demand web searches through Tavily. It does not use a pre-populated partner database and does not persist search results centrally.
+The Research workspace uses OpenRouter's live web-search plugin with GPT-6 Luna. It does not use a pre-populated partner database and does not persist search results centrally.
 
 ### Setup
-1. Create a Tavily API key at https://tavily.com/.
+1. Create an OpenRouter API key at https://openrouter.ai/keys.
 2. Copy `.env.example` to `.env.local`.
-3. Set `TAVILY_API_KEY=your_key` in `.env.local`. Keep this key server-side; never use a `NEXT_PUBLIC_` prefix or commit the secret.
-4. No Gemini key is required; AI-generated summaries are not currently a supported feature. The app uses concise source-derived summaries.
-5. Restart the Next.js development server and open the **Research** workspace.
+3. Set `open_router_key=your_key` in `.env.local`. Keep this key server-side; never use a `NEXT_PUBLIC_` prefix or commit the secret.
+4. Restart the Next.js development server and open the **Research** workspace.
 
-Each research request runs several complementary Tavily searches, de-duplicates source URLs, and returns source links, excerpts, relevance scores and available publication dates. Open original sources to verify identities, roles and contact routes. The current version can extract source-derived research cards and detect public contact details in extracted text, but it does not establish identity or verify contacts. Outreach remains an editable draft and is never sent automatically.
+Each research request sends the event brief and partnership requirements to GPT-6 Luna with live web search enabled. The response follows a structured JSON schema with candidate fit, previous engagements, public professional contacts, verification details and citations. Candidate sources and contact links are restricted to citations returned by OpenRouter; inspect original sources before outreach. Outreach remains an editable draft and is never sent automatically.
 
-The API route is `app/api/research/route.ts`. It uses Tavily's REST Search endpoint directly and keeps the API key on the server. Search is dynamic and uncached. Tavily's own API coverage, indexing, quotas and site access restrictions apply.
+The API route is `app/api/research/route.ts`. It uses OpenRouter's chat completions endpoint with `openai/gpt-6-luna` and the live web-search plugin; the API key remains server-side. Search is dynamic and uncached. OpenRouter model availability, web-search coverage, provider quotas and site access restrictions apply.
 
 **Deployment security:** both research endpoints now require a valid Supabase access token. This blocks anonymous use but is not a complete quota/rate-limit system; add per-user usage metering and limits before opening registration publicly.
 
 
 ## Research relevance, profiles and outreach (updated 5 Dec 2026)
 
-### How live results are ranked
-- Three complementary Tavily searches discover candidate pages.
-- URLs are de-duplicated and each result is scored against terms from the user's research brief and event partner requirements.
-- The relevance score is a transparent lexical estimate: term coverage plus a small exact-phrase boost. Tavily's own relevance score is only a tie-breaker.
-- Results are labelled Strong match (55+), Potential match (25–54), or Weak match (below 25). Weak matches remain visible rather than being silently discarded.
-- This is not semantic AI judgement. Scores can be low for relevant pages that use different terminology and high for pages that repeat keywords without being a useful prospect.
+### Candidate research and display
+- The model analyses mandatory and desirable requirements and ranks candidates by relevance scores from 0 to 100. Scores indicate alignment, not willingness to partner.
+- The structured response includes expertise, recommended role, matched and unmatched requirements, mutual benefits, barriers, previous engagements, contact routes and verification sources.
+- Candidate records without at least one URL citation from OpenRouter's web search are omitted. Uncited contact URLs and previous-engagement URLs are not displayed, and employment verification requires source text that includes the reported title and company.
+- The model is instructed not to invent candidates, credentials or contact details. Its outputs still require human review; a citation supports review but is not a guarantee of accuracy.
 
 ### Extraction and saving
-- The profile action extracts every returned search result in batches of up to 12 URLs per Tavily Extract request.
-- Cards show an overview, relevance terms, expertise signals, possible contribution signals, public contact details found in extracted text, evidence excerpts and source URLs.
-- Identity grouping is based on display-name matching only; multiple pages with the same name are not proof of the same entity.
+- Candidate cards display the model's structured output and source citations directly; there is no separate extraction step.
 - Outreach drafts show the intended recipient/contact route, subject, purpose and research context. They are editable and copied manually; Matchwork does not send email.
 - **Add to Organisations** adds the research lead to the signed-in user's Supabase workspace and places it in the Shortlisted pipeline stage.
 - Saved profile data, source links, evidence excerpts and contacts are included in the cloud workspace record. Research search results that have not been saved as prospects remain temporary.
 
 ### Deployment and API-key ownership
-- Tavily calls are made only from server-side Next.js API routes. The browser never receives the Tavily secret.
-- For a single-owner deployment, configure `TAVILY_API_KEY` in the hosting provider's server environment variables (for example, Vercel Project → Settings → Environment Variables), then redeploy. Do not commit the key or expose it with a `NEXT_PUBLIC_` prefix.
-- The deployed app uses the configured server key for all users. That means the account owner pays for usage and must monitor quotas. A public deployment must add authentication, per-user rate limits, usage metering and abuse protection before being opened broadly; otherwise visitors could consume the owner's Tavily credits.
+- OpenRouter calls are made only from server-side Next.js API routes. The browser never receives the `open_router_key` secret.
+- For a single-owner deployment, configure `open_router_key` in the hosting provider's server environment variables (for example, Vercel Project → Settings → Environment Variables), then redeploy. Do not commit the key or expose it with a `NEXT_PUBLIC_` prefix.
+- The deployed app uses the configured server key for all users. That means the account owner pays for usage and must monitor quotas. A public deployment must add authentication, per-user rate limits, usage metering and abuse protection before being opened broadly; otherwise visitors could consume the owner's OpenRouter credits.
 - For a multi-customer SaaS, choose a deliberate billing model: platform-owned provider key with per-account quotas and cost controls, or customer-provided keys stored encrypted server-side. Never ask users to paste provider secrets into browser code or store them in localStorage.
 - Supabase is currently a schema/dependency only. Authentication, RLS policies and database persistence are not wired into the app yet. The next persistence milestone is to save organisations, sources/evidence, contacts, outreach drafts and pipeline state into owner-scoped Supabase tables after auth and row-level security are implemented and tested.
 
@@ -118,19 +114,15 @@ The application now requires Supabase authentication before opening the workspac
 6. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`. These are the project URL and publishable/anon key, not a service-role key.
 7. Restart the dev server. Configure the same two variables in Vercel before deployment.
 
-The client uses the Supabase anon key with RLS. No service-role key is required or exposed. Research API routes also validate the signed-in user's Supabase access token before using the server-side Tavily key. This is an authentication gate, not a complete quota/rate-limit system; add per-user usage limits before opening registration publicly.
+The client uses the Supabase anon key with RLS. No service-role key is required or exposed. Research API routes also validate the signed-in user's Supabase access token before using the server-side OpenRouter key. This is an authentication gate, not a complete quota/rate-limit system; add per-user usage limits before opening registration publicly.
 
 The current cloud workspace is one JSONB document per user. This is a pragmatic persistence milestone, not yet a fully normalised multi-tenant partnership CRM. It gives cross-device persistence and isolation. A later migration can split organisations, people, evidence, outreach and pipeline events into relational tables and add team/workspace membership with explicit sharing permissions. Users do not automatically see one another's private prospects.
 
 
-### AI-generated source overviews
-AI-generated summaries are currently disabled/not supported as a reliable product feature. Research cards use concise source-derived summaries and preserve source links/evidence. Do not describe Gemini summaries as an available Premium benefit until the implementation has been deliberately re-enabled and tested.
-
 ## Plan tiers and enforced usage (December 2026)
 
-- Free: 5 successful research searches per calendar month, up to 10 extracted source pages per search, basic heuristic matching, and up to 25 saved prospects.
-- Premium (proposed £5/month): 30 successful research searches per calendar month, up to 24 extracted source pages per search, unlimited saved prospects, and CSV pipeline export. AI-generated summaries are not currently offered.
+- Free: 5 successful research searches per calendar month and up to 25 saved prospects.
+- Premium (proposed £5/month): 30 successful research searches per calendar month, unlimited saved prospects, and CSV pipeline export.
 - Search usage is stored in the signed-in user's Supabase `workspace_state` record. The research API checks the saved plan and usage before performing a search; successful searches increment the monthly counter.
-- The extraction API reads the saved plan from Supabase before deciding the source-page cap.
 - Premium interest opens the Google Form configured by `NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL`. Selecting Premium and the one-month trial are demonstrations only: no card details, subscription, trial activation or payment processing.
 - The usage counter is a simple per-user workspace JSON value. It is suitable for a demonstration, but concurrent requests can race; replace it with an atomic database quota function before commercial launch.

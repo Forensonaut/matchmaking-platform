@@ -14,7 +14,7 @@ This is a research assistant, not a verified partner database. Search results, i
 
 - Next.js 15 App Router, React 19, TypeScript, Tailwind CSS.
 - Supabase Auth (Google OAuth) and Postgres.
-- Tavily Search and Extract APIs called from server-side route handlers.
+- OpenRouter GPT-6 Luna with live web search, called from the server-side research route.
 - Deployment target: Vercel.
 
 Requirements: Node.js 20.9+.
@@ -45,13 +45,11 @@ Required for the current app:
 
 - `NEXT_PUBLIC_SUPABASE_URL`: Supabase project URL.
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Supabase anon/publishable key (not service-role).
-- `TAVILY_API_KEY`: server-side Tavily key. Do not prefix with `NEXT_PUBLIC_`.
+- `open_router_key`: server-side OpenRouter key. Do not prefix with `NEXT_PUBLIC_`.
 
 Optional/configured:
 
 - `NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL`: Google Form for Premium interest; currently defaults to the public form in `.env.example`.
-
-Gemini: AI-generated summaries are not a supported/reliable feature at this handoff. Do not spend time debugging Gemini or promise AI summaries in product copy. No Gemini key is required for the supported flow.
 
 Google OAuth credentials are configured in Supabase Authentication → Providers, not as frontend environment variables. Google Cloud must allow the Supabase callback URI shown by Supabase. Supabase Auth → URL Configuration must allow local and deployed app redirect URLs.
 
@@ -73,8 +71,8 @@ The current data model stores one JSONB `workspace` document per authenticated u
 - `app/page.tsx`: root redirect to `/landing`.
 - `app/landing/page.tsx`: public marketing/landing page.
 - `app/dashboard/page.tsx`: authenticated workspace, event brief, research UI, saved prospects, pipeline, settings and plan selection.
-- `app/api/research/route.ts`: authenticated Tavily search, deduplication, heuristic relevance scoring and monthly plan limit check.
-- `app/api/research/extract/route.ts`: authenticated Tavily extraction, concise extractive summary, evidence snippets and public contact-route detection.
+- `app/api/research/route.ts`: authenticated OpenRouter GPT-6 Luna live web research, structured output validation and monthly plan limit check.
+- `lib/research.ts`: typed research schema normalization and citation validation.
 - `lib/supabase/auth.ts`: validates the bearer token with Supabase Auth `getUser(token)`.
 - `supabase/migrations/20261205_workspace_state.sql`: per-user JSONB workspace table and RLS.
 - `.env.example`: safe environment template.
@@ -86,10 +84,8 @@ Current demonstration tiers:
 | Feature | Free | Premium |
 |---|---:|---:|
 | Successful research searches/calendar month | 5 | 30 |
-| Extracted source pages/search | 10 | 24 |
 | Saved prospects | 25 | Unlimited |
 | CSV pipeline export | No | Yes |
-| AI summaries | Not offered | Not offered |
 
 Premium interest/trial and £5/month are visual demonstrations only. No payment processor, card collection, subscription or real trial is connected. Premium interest opens the Google Form. Do not represent this as a paid subscription.
 
@@ -102,19 +98,15 @@ The UI also checks limits for user experience, but server-side checks are the se
 1. Dashboard calls `supabase.auth.getSession()` and sends the access token as `Authorization: Bearer <token>`.
 2. `getAuthenticatedUser()` validates the token using Supabase Auth.
 3. Search API loads the caller's `workspace_state` row under RLS and checks the plan quota.
-4. It sends three complementary searches to Tavily, deduplicates URLs, computes a lexical relevance score and returns results.
-5. Dashboard sends source URLs to the extraction endpoint in batches.
-6. Extraction endpoint checks the persisted plan and applies 10/24 source cap; Tavily Extract returns source text.
-7. The UI shows profiles/evidence and allows prospects to be saved to the user's Supabase workspace.
+4. It sends the event brief and requirements to `openai/gpt-6-luna` with OpenRouter's web-search plugin and requests the documented JSON schema.
+5. Candidate sources and contact URLs are checked against the web-search citation annotations; candidates without a cited source are dropped.
+6. The UI displays the structured candidate details and allows prospects to be saved to the user's Supabase workspace.
 
-Relevance scores are keyword-coverage heuristics, not probabilities or model judgements. Displayed source identity may be inferred from page title and may not represent a verified person/organisation. Email/contact routes are scraped from public text and must be checked.
+Relevance scores are model-generated estimates of alignment, not probabilities or willingness to participate. Citations support human verification but do not guarantee accuracy.
 
 ## 8. Known limitations / debugging priorities
 
-### A. Gemini summaries
-Known unresolved issue. Treat AI summaries as disabled/not offered. The extraction endpoint has experimental Gemini code paths; do not rely on them. The intended supported overview is the short extractive summary from the source text. If touching this area, ensure no UI or plan copy promises AI summaries.
-
-### B. JWT / Supabase errors
+### A. JWT / Supabase errors
 A previous bug incorrectly parsed the bearer token. Both research API routes now use a whitespace-aware Bearer match, and the current shared helper calls `supabase.auth.getUser(token)`. If `JWT cryptographic operation failed` reappears:
 - Confirm the browser request sends only the current session's `access_token`, not the full `Bearer ...` string.
 - Confirm `.env.local` and Vercel use the URL and anon key from the same Supabase project.
@@ -123,24 +115,24 @@ A previous bug incorrectly parsed the bearer token. Both research API routes now
 - Check Supabase project/API key rotation history and ensure old/new keys are not mixed.
 - Avoid logging or sharing access tokens, refresh tokens or API keys.
 
-### C. Search does not return suggestions
+### B. Search does not return suggestions
 Debug in this order:
 1. Browser DevTools → Network → `POST /api/research`; inspect status and JSON error (redact secrets).
 2. Check Next.js terminal for route errors.
 3. Verify active session exists and request has Bearer access token.
 4. Verify Supabase URL/key pair and `workspace_state` migration/RLS.
-5. Verify `TAVILY_API_KEY` is present server-side and valid.
-6. Check Tavily 401 (key), 429 (quota/rate limit), and provider errors.
-7. If search returns results but cards do not appear, inspect `POST /api/research/extract`, its source list, status and Tavily Extract failures.
+5. Verify `open_router_key` is present server-side and valid.
+6. Check OpenRouter 401 (key), 402 (credits), 429 (rate limit), model availability and web-search plugin errors.
+7. If there are no candidates, inspect the response status and limitations; only candidates with citation-backed source URLs are displayed.
 
-### D. Workspace persistence
+### C. Workspace persistence
 The app expects `public.workspace_state` and owner-scoped RLS. If workspace load/save fails, check migration execution and policies. Never fix this by putting a service-role key in the browser or disabling RLS.
 
-### E. Test/demo data
+### D. Test/demo data
 The workspace reset path clears saved prospects/stages and related workspace state. Check current dashboard initial state before changing seed behaviour; do not reintroduce fictional default prospects. Distinguish any illustrative landing-page graphics from real search results.
 
-### F. Build and runtime
-Run both `npm run typecheck` and `npm run build`. A successful build does not prove OAuth, Supabase, Tavily or Vercel environment settings work. Test the complete live flow after deploy.
+### E. Build and runtime
+Run both `npm run typecheck` and `npm run build`. A successful build does not prove OAuth, Supabase, OpenRouter or Vercel environment settings work. Test the complete live flow after deploy.
 
 ## 9. Manual QA checklist
 
@@ -152,15 +144,14 @@ Run both `npm run typecheck` and `npm run build`. A successful build does not pr
 - [ ] Event brief criteria can be completed and saved.
 - [ ] Free user can search within 5/month.
 - [ ] Sixth Free search is blocked with a clear message.
-- [ ] Free extraction is capped at 10 pages/search.
-- [ ] Premium demonstration selection permits 30/month and 24 pages/search.
+- [ ] Free user can run a citation-backed OpenRouter search.
+- [ ] OpenRouter errors are shown without exposing provider credentials.
 - [ ] Save prospect writes to Supabase and survives refresh/sign-in.
 - [ ] Free cap of 25 saved prospects is enforced.
 - [ ] Premium CSV export works; Free export is blocked.
 - [ ] Pipeline stage and notes persist.
 - [ ] Premium interest opens the Google Form.
 - [ ] No API key or auth token appears in browser bundles, Git history or logs.
-- [ ] No AI summaries are advertised as an available feature.
 - [ ] Production build and Vercel preview are tested.
 
 ## 10. Contribution rules
