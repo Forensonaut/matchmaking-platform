@@ -9,7 +9,7 @@ export async function POST(request: NextRequest) {
   const key = process.env.TAVILY_API_KEY;
   if (!key) return NextResponse.json({ error: "Tavily is not configured. Add TAVILY_API_KEY to .env.local and your deployment environment." }, { status: 503 });
 
-  let body: { query?: string; location?: string; roles?: string[]; depth?: "basic" | "advanced" };
+  let body: { query?: string; scope?: "worldwide"; roles?: string[]; depth?: "basic" | "advanced" };
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid request body." }, { status: 400 }); }
   const query = String(body.query || "").trim();
   if (query.length < 8) return NextResponse.json({ error: "Enter a more specific research brief (at least 8 characters)." }, { status: 400 });
