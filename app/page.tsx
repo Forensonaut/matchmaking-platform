@@ -55,16 +55,19 @@ export default function Home() {
   const [showSavedOnly, setShowSavedOnly] = useState(false);
   const [customOrgs, setCustomOrgs] = useState<any[]>([]);
   const [showAddOrg, setShowAddOrg] = useState(false);
+  const [editingOrgId, setEditingOrgId] = useState<string | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [contactNotes, setContactNotes] = useState<Record<string,string>>({});
   const [showNotifications, setShowNotifications] = useState(false);
   const [newOrg, setNewOrg] = useState({name:"",type:"Technology",description:"",location:"Manchester, UK",support:"Sponsorship · Mentors",tags:"Technology, Community"});
   useEffect(() => {
     try {
       const raw = localStorage.getItem("matchwork-workspace-v1");
-      if (raw) { const data = JSON.parse(raw); if (data.brief) setBrief(data.brief); if (Array.isArray(data.saved)) setSaved(data.saved); if (data.stages) setStages(data.stages); if (data.feedback) setFeedbackReasons(data.feedback); if (Array.isArray(data.customOrgs)) setCustomOrgs(data.customOrgs); }
+      if (raw) { const data = JSON.parse(raw); if (data.brief) setBrief(data.brief); if (Array.isArray(data.saved)) setSaved(data.saved); if (data.stages) setStages(data.stages); if (data.feedback) setFeedbackReasons(data.feedback); if (Array.isArray(data.customOrgs)) setCustomOrgs(data.customOrgs); if (data.contactNotes) setContactNotes(data.contactNotes); }
     } catch { /* Ignore malformed demo data. */ }
     setHydrated(true);
   }, []);
-  useEffect(() => { if (hydrated) localStorage.setItem("matchwork-workspace-v1", JSON.stringify({brief,saved,stages,feedback:feedbackReasons,customOrgs})); }, [hydrated,brief,saved,stages,feedbackReasons,customOrgs]);
+  useEffect(() => { if (hydrated) localStorage.setItem("matchwork-workspace-v1", JSON.stringify({brief,saved,stages,feedback:feedbackReasons,customOrgs,contactNotes})); }, [hydrated,brief,saved,stages,feedbackReasons,customOrgs,contactNotes]);
   function notify(message: string) { setToast(message); window.setTimeout(() => setToast(""), 2400); }
   function draftIntro(id: string) {
     const org = [...orgs, ...customOrgs].find(item => item.id === id); if (!org) return;
@@ -92,8 +95,25 @@ export default function Home() {
     setNewOrg({name:"",type:"Technology",description:"",location:"Manchester, UK",support:"Sponsorship · Mentors",tags:"Technology, Community"});
     setShowAddOrg(false); notify("Sample organisation added");
   }
+  function startEditOrganisation(id: string) {
+    const org = customOrgs.find(item => item.id === id); if (!org) return;
+    setNewOrg({name:org.name,type:org.type,description:org.description,location:org.location,support:org.support,tags:org.tags.join(", ")});
+    setEditingOrgId(id); setShowAddOrg(true);
+  }
+  function saveOrganisationEdits() {
+    if (!newOrg.name.trim() || !newOrg.description.trim() || !editingOrgId) { notify("Name and description are required"); return; }
+    setCustomOrgs(current=>current.map(org=>org.id===editingOrgId?{...org,...newOrg,initials:newOrg.name.trim().split(" ").slice(0,2).map(x=>x[0]).join("").toUpperCase(),tags:newOrg.tags.split(",").map(x=>x.trim()).filter(Boolean)}:org));
+    setEditingOrgId(null); setShowAddOrg(false); setSelected(null); notify("Organisation profile updated");
+  }
+  function deleteOrganisation(id: string) {
+    setCustomOrgs(current=>current.filter(org=>org.id!==id)); setSaved(current=>current.filter(x=>x!==id));
+    setStages(current=>{const next={...current}; delete next[id]; return next;});
+    setFeedbackReasons(current=>{const next={...current}; delete next[id]; return next;});
+    setContactNotes(current=>{const next={...current}; delete next[id]; return next;});
+    setSelected(null); setDeleteConfirm(null); notify("Demo organisation deleted");
+  }
   function resetDemo() {
-    setBrief(initial); setSaved(["northstar","greengrid","founders","orbit","brightpath","responsible"]); setStages(initialStages); setFeedbackReasons({}); setCustomOrgs([]); setSelected(null); setQuery(""); setFilter("All partners"); setTypeFilter("Any role"); setShowSavedOnly(false);
+    setBrief(initial); setSaved(["northstar","greengrid","founders","orbit","brightpath","responsible"]); setStages(initialStages); setFeedbackReasons({}); setCustomOrgs([]); setContactNotes({}); setSelected(null); setQuery(""); setFilter("All partners"); setTypeFilter("Any role"); setShowSavedOnly(false);
     notify("Demo workspace reset");
   }
   function exportPipeline() {
@@ -138,13 +158,13 @@ export default function Home() {
 
           {screen === "Organisations" && <>
             <div className="page-heading"><div><p className="eyebrow">YOUR PARTNER DIRECTORY</p><h1>Organisations.</h1><p className="subheading">Get the context you need before making an introduction.</p></div><Button onClick={() => go("Discover")}>＋ Find organisations</Button></div>
-            {selectedOrg ? <div className="profile-view"><button className="back-link" onClick={()=>setSelected(null)}>← Back to directory</button><div className="profile-hero"><Avatar org={selectedOrg}/><div><p className="eyebrow">{selectedOrg.type.toUpperCase()}</p><h2>{selectedOrg.name}</h2><p>{selectedOrg.description}</p></div><div className="profile-fit"><strong>{selectedOrg.fit}%</strong><small>ESTIMATED FIT</small></div></div><div className="profile-columns"><section className="panel-card"><h3>Areas of interest</h3><div className="tag-row">{selectedOrg.tags.map(t=><span className="tag" key={t}>{t}</span>)}</div><h3 className="profile-subhead">Potential contribution</h3><p>{selectedOrg.support}</p><h3 className="profile-subhead">Location</h3><p>{selectedOrg.location}</p></section><section className="panel-card"><h3>Match context</h3><p className="profile-copy">This illustrative profile shares themes with your event brief. Confirm its current priorities, eligibility and capacity directly before outreach.</p><div className="evidence-box">ⓘ {selectedOrg.evidence}</div><div className="profile-actions"><Button onClick={()=>save(selectedOrg.id)} variant={saved.includes(selectedOrg.id)?"secondary":"primary"}>{saved.includes(selectedOrg.id)?"♥ In shortlist":"＋ Add to shortlist"}</Button><Button variant="secondary" onClick={()=>draftIntro(selectedOrg.id)}>✉ Draft introduction</Button></div></section></div></div> : <div className="directory-toolbar"><span>{rankedOrgs.length} organisations in this demo directory</span><Button onClick={()=>setShowAddOrg(true)}>＋ Add organisation</Button></div><div className="directory-grid">{rankedOrgs.map(o=><button className="directory-card" key={o.id} onClick={()=>setSelected(o.id)}><div className="directory-card-top"><Avatar org={o}/><span className="directory-arrow">↗</span></div><strong>{o.name}</strong><small>{o.type} · {o.location}</small><p>{o.description}</p><div className="tag-row">{o.tags.slice(0,2).map(t=><span className="tag" key={t}>{t}</span>)}</div><div className="directory-fit"><span>Estimated alignment</span><strong>{o.fit}%</strong></div></button>)}</div>}
+            {selectedOrg ? <div className="profile-view"><button className="back-link" onClick={()=>setSelected(null)}>← Back to directory</button><div className="profile-hero"><Avatar org={selectedOrg}/><div><p className="eyebrow">{selectedOrg.type.toUpperCase()}</p><h2>{selectedOrg.name}</h2><p>{selectedOrg.description}</p></div><div className="profile-fit"><strong>{selectedOrg.fit}%</strong><small>ESTIMATED FIT</small></div></div><div className="profile-columns"><section className="panel-card"><h3>Areas of interest</h3><div className="tag-row">{selectedOrg.tags.map(t=><span className="tag" key={t}>{t}</span>)}</div><h3 className="profile-subhead">Potential contribution</h3><p>{selectedOrg.support}</p><h3 className="profile-subhead">Location</h3><p>{selectedOrg.location}</p></section><section className="panel-card"><h3>Match context</h3><p className="profile-copy">This illustrative profile shares themes with your event brief. Confirm its current priorities, eligibility and capacity directly before outreach.</p><div className="evidence-box">ⓘ {selectedOrg.evidence}</div><div className="profile-actions">{customOrgs.some(o=>o.id===selectedOrg.id) && <><Button variant="secondary" onClick={()=>startEditOrganisation(selectedOrg.id)}>✎ Edit profile</Button><Button variant="quiet" onClick={()=>setDeleteConfirm(selectedOrg.id)}>Delete</Button></>}<Button onClick={()=>save(selectedOrg.id)} variant={saved.includes(selectedOrg.id)?"secondary":"primary"}>{saved.includes(selectedOrg.id)?"♥ In shortlist":"＋ Add to shortlist"}</Button><Button variant="secondary" onClick={()=>draftIntro(selectedOrg.id)}>✉ Draft introduction</Button></div></section></div></div> : <div className="directory-toolbar"><span>{rankedOrgs.length} organisations in this demo directory</span><Button onClick={()=>setShowAddOrg(true)}>＋ Add organisation</Button></div><div className="directory-grid">{rankedOrgs.map(o=><button className="directory-card" key={o.id} onClick={()=>setSelected(o.id)}><div className="directory-card-top"><Avatar org={o}/><span className="directory-arrow">↗</span></div><strong>{o.name}</strong><small>{o.type} · {o.location}</small><p>{o.description}</p><div className="tag-row">{o.tags.slice(0,2).map(t=><span className="tag" key={t}>{t}</span>)}</div><div className="directory-fit"><span>Estimated alignment</span><strong>{o.fit}%</strong></div></button>)}</div>}
             <p className="demo-note"><span>ⓘ</span> All seeded profiles are fictional test records. User-added entries are local and not independently verified.</p>
           </>}
 
           {screen === "Pipeline" && <>
             <div className="page-heading"><div><p className="eyebrow">RELATIONSHIP MANAGEMENT</p><h1>Partnership pipeline.</h1><p className="subheading">From first shortlist to a confirmed collaboration.</p></div><div className="heading-actions"><Button variant="secondary" onClick={exportPipeline}>↓ Export CSV</Button><Button onClick={()=>go("Discover")}>＋ Add a partner</Button></div></div>
-            <div className="pipeline-board">{(["Shortlisted","Contacted","In conversation","Confirmed"] as Stage[]).map((stage,i)=><section className="pipeline-column" key={stage}><div className="column-heading"><span className={`stage-dot stage-${i}`}/><strong>{stage}</strong><em>{pipeline.filter(o=>stages[o.id]===stage).length}</em></div>{pipeline.filter(o=>stages[o.id]===stage).map(o=><article className="pipeline-card" key={o.id}><div className="pipeline-card-head"><Avatar org={o} small/><button className="row-arrow" onClick={()=>{go("Organisations");setSelected(o.id);}}>↗</button></div><strong>{o.name}</strong><small>{o.type}</small><p>{o.support}</p><button className="pipeline-draft" onClick={()=>draftIntro(o.id)}>✉ Draft introduction</button><label>Update stage<select value={stages[o.id]} onChange={e=>setStages(current=>({...current,[o.id]:e.target.value as Stage}))}>{(["Shortlisted","Contacted","In conversation","Confirmed"] as Stage[]).map(s=><option key={s}>{s}</option>)}</select></label></article>)}</section>)}</div><p className="demo-note"><span>ⓘ</span> Pipeline stages are saved in this browser on this device. No outreach has been sent.</p>
+            <div className="pipeline-board">{(["Shortlisted","Contacted","In conversation","Confirmed"] as Stage[]).map((stage,i)=><section className="pipeline-column" key={stage}><div className="column-heading"><span className={`stage-dot stage-${i}`}/><strong>{stage}</strong><em>{pipeline.filter(o=>stages[o.id]===stage).length}</em></div>{pipeline.filter(o=>stages[o.id]===stage).map(o=><article className="pipeline-card" key={o.id}><div className="pipeline-card-head"><Avatar org={o} small/><button className="row-arrow" onClick={()=>{go("Organisations");setSelected(o.id);}}>↗</button></div><strong>{o.name}</strong><small>{o.type}</small><p>{o.support}</p><button className="pipeline-draft" onClick={()=>draftIntro(o.id)}>✉ Draft introduction</button><label>Contact notes<textarea rows={2} placeholder="Log a reply, meeting or next step..." value={contactNotes[o.id]||""} onChange={e=>setContactNotes(v=>({...v,[o.id]:e.target.value}))}/></label><label>Update stage<select value={stages[o.id]} onChange={e=>setStages(current=>({...current,[o.id]:e.target.value as Stage}))}>{(["Shortlisted","Contacted","In conversation","Confirmed"] as Stage[]).map(s=><option key={s}>{s}</option>)}</select></label></article>)}</section>)}</div><p className="demo-note"><span>ⓘ</span> Pipeline stages are saved in this browser on this device. No outreach has been sent.</p>
           </>}
 
           {screen === "Event brief" && <>
