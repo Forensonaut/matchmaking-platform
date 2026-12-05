@@ -68,6 +68,7 @@ export default function Home() {
   const [researchProfiles, setResearchProfiles] = useState<any[]>([]);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileError, setProfileError] = useState("");
+  const [researchDraftMeta, setResearchDraftMeta] = useState<{to:string;subject:string;purpose:string;context:string;profileName:string}|null>(null);
   const [newOrg, setNewOrg] = useState({name:"",type:"Technology",description:"",location:"Manchester, UK",support:"Sponsorship · Mentors",tags:"Technology, Community"});
   useEffect(() => {
     try {
@@ -116,15 +117,46 @@ export default function Home() {
     if (!researchResults.length) return;
     setProfileLoading(true); setProfileError(""); setResearchProfiles([]);
     try {
-      const response = await fetch("/api/research/extract", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({sources:researchResults.slice(0,12).map(item=>({url:item.url,title:item.title})), brief:researchQuery}) });
-      const raw = await response.text();
-      let data: any = {};
-      try { data = raw ? JSON.parse(raw) : {}; } catch { throw new Error("The extraction service returned an unreadable response."); }
-      if (!response.ok) throw new Error(data.error || "Could not extract source pages.");
-      setResearchProfiles(data.profiles || []);
-      if (!data.profiles?.length) setProfileError("No usable webpage content was extracted. Open the original sources or try another search.");
+      const allProfiles:any[] = [];
+      const batches = Array.from({length:Math.ceil(researchResults.length/12)},(_,i)=>researchResults.slice(i*12,(i+1)*12));
+      for (const batch of batches) {
+        const response = await fetch("/api/research/extract", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({sources:batch.map(item=>({url:item.url,title:item.title,score:item.score,matchedTerms:item.matchedTerms,excerpt:item.excerpt})), brief:researchQuery}) });
+        const raw = await response.text();
+        let data: any = {};
+        try { data = raw ? JSON.parse(raw) : {}; } catch { throw new Error("The extraction service returned an unreadable response."); }
+        if (!response.ok) throw new Error(data.error || "Could not extract source pages.");
+        allProfiles.push(...(data.profiles || []));
+      }
+      setResearchProfiles(allProfiles);
+      if (!allProfiles.length) setProfileError("No usable webpage content was extracted. Open the original sources or try another search.");
     } catch(error) { setProfileError(error instanceof Error ? error.message : "Profile extraction failed."); }
     finally { setProfileLoading(false); }
+  }
+  function saveResearchProfile(profile:any) {
+    const existing=[...orgs,...customOrgs].find(o=>o.name.toLowerCase()===String(profile.name).toLowerCase());
+    if(existing){notify("This organisation or person is already in your directory");return;}
+    const id="research-"+String(profile.id).replace(/[^a-z0-9-]/gi,"").slice(0,60);
+    const tags=Array.isArray(profile.expertise)?profile.expertise:[];
+    const support=Array.isArray(profile.contributions)&&profile.contributions.length?profile.contributions.join(" · "):"Potential partnership";
+    const savedProfile={id,name:profile.name,type:profile.kind==="Person"?"Researcher":profile.kind==="Organisation"?"Organisation":"Research lead",initials:String(profile.name).split(" ").slice(0,2).map((x:string)=>x[0]||"").join("").toUpperCase(),color:"mint",description:profile.overview||"Saved from live web research; verify details against sources.",tags,location:"Not established",support,fit:profile.relevanceScore??0,status:"Research lead",evidence:"Live web research · unverified",website:profile.sources?.[0]?.url||"",contacts:profile.contacts||[],researchEvidence:profile.evidence||[],researchSources:profile.sources||[],researchContext:profile.relevance||"",contactStatus:profile.contactStatus||""};
+    setCustomOrgs(current=>[...current,savedProfile]);
+    setStages(current=>({...current,[id]:"Shortlisted"}));
+    setSaved(current=>current.includes(id)?current:[...current,id]);
+    notify("Added to Organisations and shortlisted in Pipeline");
+  }
+  function draftResearchOutreach(profile:any) {
+    const email=(profile.contacts||[]).find((c:string)=>c.includes("@"))||"";
+    const contactPage=(profile.contacts||[]).find((c:string)=>c.startsWith("http"))||profile.sources?.[0]?.url||"";
+    const to=email||("Use the organisation's public contact page: "+contactPage);
+    const role=brief.partnerType==="sponsorship"?"sponsorship":brief.partnerType;
+    const evidence=profile.evidence?.[0]?.text||profile.overview||"your work and expertise";
+    const purpose="Explore whether "+profile.name+" would consider contributing as a "+role+" partner to "+brief.name+".";
+    const context="The event brings together "+brief.audience+" around "+brief.sector+" in "+brief.location+". Matchwork found this prospect through: "+(profile.relevance||"a live research search")+". Source context: "+evidence;
+    const subject="Potential "+role+" collaboration with "+brief.name;
+    const message="Hello "+profile.name+" team,\n\nI am reaching out on behalf of "+brief.name+". We are bringing together "+brief.audience+" around "+brief.sector+" in "+brief.location+".\n\nI came across your work and thought there may be a relevant connection. In particular, "+evidence+"\n\nWould you be open to a short conversation about whether "+profile.name+" might be interested in supporting the event through "+role+"? We would be happy to share the event brief and discuss what a useful collaboration could look like.\n\nBest regards,\nThe "+brief.name+" team";
+    setResearchDraftMeta({to,subject,purpose,context,profileName:profile.name});
+    setDraftMessage(message);
+    setComposerOrg("research-outreach");
   }
   function update(key: keyof EventBrief, value: string) { setBrief(current => ({ ...current, [key]: value })); }
   function save(id: string) { setSaved(current => current.includes(id) ? current.filter(x => x !== id) : [...current, id]); }
