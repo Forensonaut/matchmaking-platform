@@ -70,7 +70,8 @@ The Research workspace runs live, on-demand web searches through Tavily. It does
 1. Create a Tavily API key at https://tavily.com/.
 2. Copy `.env.example` to `.env.local`.
 3. Set `TAVILY_API_KEY=your_key` in `.env.local`. Keep this key server-side; never use a `NEXT_PUBLIC_` prefix or commit the secret.
-4. Optionally set `GEMINI_API_KEY=your_key` to enable concise AI-generated source overviews (Gemini 2.5 Flash). Keep it server-side and never commit it. Without this key, the app uses a short extractive fallback summary.\n5. Restart the Next.js development server and open the **Research** workspace.
+4. No Gemini key is required; AI-generated summaries are not currently a supported feature. The app uses concise source-derived summaries.
+5. Restart the Next.js development server and open the **Research** workspace.
 
 Each research request runs several complementary Tavily searches, de-duplicates source URLs, and returns source links, excerpts, relevance scores and available publication dates. Open original sources to verify identities, roles and contact routes. The current version can extract source-derived research cards and detect public contact details in extracted text, but it does not establish identity or verify contacts. Outreach remains an editable draft and is never sent automatically.
 
