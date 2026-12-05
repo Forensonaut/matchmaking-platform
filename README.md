@@ -24,7 +24,7 @@ Open http://localhost:3000.
 - [x] Editable outreach message drafts with copy-to-clipboard
 - [x] Partnership pipeline with CSV export
 - [x] Per-user cloud persistence for event brief, shortlist, pipeline stages, feedback, user-added/researched profiles and contact notes
-- [x] Eleven fictional seeded organisation profiles across multiple categories
+- [x] Synthetic demo organisation profiles are filtered from persisted workspace data; reset starts with an empty shortlist
 - [x] Add, edit and delete user-created demo organisation profiles
 - [x] Per-organisation contact notes in the partnership pipeline
 - [x] Workspace activity popover and demo reset
@@ -32,7 +32,7 @@ Open http://localhost:3000.
 - [x] Supabase Google OAuth sign-in and owner-scoped workspace persistence
 - [x] Authenticated access to live research API routes
 - [ ] Normalised team workspaces and relational partner/evidence records
-- [ ] Per-user search quotas and usage metering
+- [x] Basic per-user monthly search quotas and usage metering (JSONB workspace counter; not concurrency-safe)
 - [ ] Outreach and response tracking
 
 All eleven seeded profiles are fictional synthetic demo data, not real organisations. Users can add further demo records; user-created and researched profiles are saved to that user's Supabase workspace. Scores are heuristic estimates, not a trained AI model. They do not establish availability or willingness to partner.
@@ -123,14 +123,13 @@ The current cloud workspace is one JSONB document per user. This is a pragmatic 
 
 
 ### AI-generated source overviews
-When `GEMINI_API_KEY` is configured, the extraction endpoint sends a limited excerpt of each extracted webpage to Gemini 2.5 Flash and requests a factual two-sentence overview tailored to the event brief. The prompt explicitly excludes navigation, boilerplate and unsupported claims. The original source links and evidence snippets remain available for verification; the AI overview is a convenience summary, not an independent source or verification. If the key is absent, the endpoint falls back to a short extractive summary. Gemini API quota and availability apply.
-
+AI-generated summaries are currently disabled/not supported as a reliable product feature. Research cards use concise source-derived summaries and preserve source links/evidence. Do not describe Gemini summaries as an available Premium benefit until the implementation has been deliberately re-enabled and tested.
 
 ## Plan tiers and enforced usage (December 2026)
 
 - Free: 5 successful research searches per calendar month, up to 10 extracted source pages per search, basic heuristic matching, and up to 25 saved prospects.
-- Premium (proposed £5/month): 30 successful research searches per calendar month, up to 24 extracted source pages per search, Gemini-generated source overviews, unlimited saved prospects, and CSV pipeline export.
+- Premium (proposed £5/month): 30 successful research searches per calendar month, up to 24 extracted source pages per search, unlimited saved prospects, and CSV pipeline export. AI-generated summaries are not currently offered.
 - Search usage is stored in the signed-in user's Supabase `workspace_state` record. The research API checks the saved plan and usage before performing a search; successful searches increment the monthly counter.
-- The extraction API reads the saved plan from Supabase before deciding the source-page cap and whether Gemini summaries are enabled.
+- The extraction API reads the saved plan from Supabase before deciding the source-page cap.
 - Premium interest opens the Google Form configured by `NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL`. Selecting Premium and the one-month trial are demonstrations only: no card details, subscription, trial activation or payment processing.
 - The usage counter is a simple per-user workspace JSON value. It is suitable for a demonstration, but concurrent requests can race; replace it with an atomic database quota function before commercial launch.
