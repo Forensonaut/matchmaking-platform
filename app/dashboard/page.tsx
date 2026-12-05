@@ -389,7 +389,7 @@ const premiumInterestUrl = process.env.NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL || 
             <section className="panel-card research-search-panel">
               <div className="research-scope-row"><div><span className="research-field-label">SEARCH SCOPE</span><strong>🌐 Worldwide</strong><small>No country restriction. Search globally by default.</small></div><span className="research-scope-tag">GLOBAL</span></div>
               <label className="research-query-field"><span>What are you looking for?</span><textarea rows={4} value={researchQuery} onChange={e=>setResearchQuery(e.target.value)} placeholder="e.g. AI researchers working on trustworthy AI, university hackathon judges, startup founders, technology sponsors and public professional contact routes." /></label>
-              <div className="research-search-footer"><span>Search scope is worldwide for every query. Add a location in your prompt only when you want to narrow the results.</span><Button onClick={runResearch}>{researchLoading ? "Searching…" : "⌕ Research worldwide"}</Button></div>
+              <div className="research-search-footer"><span>Search scope is worldwide for every query. Add a location in your prompt only when you want to narrow the results.</span><Button onClick={()=>runResearch()}>{researchLoading ? "Searching…" : "⌕ Research worldwide"}</Button></div>
               <p className="research-disclaimer">Each search runs live against Tavily. Results are temporary and are not saved to a central directory. Verify information on the original source before contacting anyone.</p>
             </section>
             {researchError && <div className="research-error" role="alert">{researchError}</div>}
