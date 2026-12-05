@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
   if (!key) return NextResponse.json({error:"Tavily is not configured. Add TAVILY_API_KEY to .env.local."},{status:503});
   let body: {sources?:{url:string;title?:string}[];brief?:string};
   try { body=await request.json(); } catch { return NextResponse.json({error:"Invalid extraction request."},{status:400}); }
-  const urls=[...new Set((Array.isArray(body.urls)?body.urls:[]).filter((u):u is string=>typeof u==="string" && /^https?:\/\//i.test(u)))].slice(0,12);
+  const sources=(Array.isArray(body.sources)?body.sources:[]).filter(s=>s && typeof s.url==="string" && /^https?:\/\//i.test(s.url)).slice(0,12);\n  const urls=[...new Set(sources.map(s=>s.url))];
   if (!urls.length) return NextResponse.json({error:"No valid source URLs were provided."},{status:400});
   try {
     const response=await fetch("https://api.tavily.com/extract",{
