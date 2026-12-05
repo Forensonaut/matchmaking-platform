@@ -44,3 +44,18 @@ Create a Supabase project and run supabase/schema.sql in its SQL Editor. Add the
 
 ## Product principles
 Show evidence for recommendations; distinguish verified facts from inferred fit; measure completed introductions and partnerships rather than sign-ups alone. Never fabricate contacts, sponsorship history or commitments.
+
+
+## Partner intelligence research dataset (initial batch, 5 Dec 2026)
+
+The first curated research batch is in `data/partner-intelligence.seed.json`. It contains sourced organisation, person and event records for the Greater Manchester university, research, startup and student-event ecosystem.
+
+- Records are linked to source IDs and public URLs.
+- Historical event roles are dated/contextual and must not be interpreted as current availability.
+- Public professional contact routes are recorded where available; no email addresses are guessed.
+- Confidence and verification status are explicit. Secondary social-post evidence is marked for follow-up.
+- This is a research seed file; it is not yet wired into the application UI or Supabase.
+
+The additive relational model is in `supabase/migrations/20261205_partner_intelligence.sql`. It separates entities, source evidence, relationships, expertise, contact routes and duplicate-merge review. Apply only after reviewing the migration in a development Supabase project. Do not expose person records publicly until access controls and data-protection review are in place.
+
+The seed data is a starting point, not a complete or exhaustive Manchester directory. Continue adding records only when supported by traceable sources and review uncertain matches before merging.
