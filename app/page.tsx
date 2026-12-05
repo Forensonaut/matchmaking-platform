@@ -83,6 +83,19 @@ export default function Home() {
   function update(key: keyof EventBrief, value: string) { setBrief(current => ({ ...current, [key]: value })); }
   function save(id: string) { setSaved(current => current.includes(id) ? current.filter(x => x !== id) : [...current, id]); }
   function go(next: Screen) { setScreen(next); setSelected(null); }
+  function addOrganisation() {
+    if (!newOrg.name.trim() || !newOrg.description.trim()) { notify("Add a name and description first"); return; }
+    const id = "custom-" + Date.now().toString(36);
+    const initials = newOrg.name.trim().split(" ").slice(0,2).map(x=>x[0]).join("").toUpperCase();
+    setCustomOrgs(current=>[...current,{...newOrg,id,initials,color:"mint",tags:newOrg.tags.split(",").map(x=>x.trim()).filter(Boolean),fit:50,status:"Needs review",evidence:"User-added demo record · not independently verified"}]);
+    setStages(current=>({...current,[id]:"Shortlisted"}));
+    setNewOrg({name:"",type:"Technology",description:"",location:"Manchester, UK",support:"Sponsorship · Mentors",tags:"Technology, Community"});
+    setShowAddOrg(false); notify("Sample organisation added");
+  }
+  function resetDemo() {
+    setBrief(initial); setSaved(["northstar","greengrid","founders"]); setStages(initialStages); setFeedbackReasons({}); setCustomOrgs([]); setSelected(null); setQuery(""); setFilter("All partners"); setTypeFilter("Any role"); setShowSavedOnly(false);
+    notify("Demo workspace reset");
+  }
   function exportPipeline() {
     const rows = [["Organisation","Category","Support","Pipeline stage","Estimated fit"], ...pipeline.map(o => [o.name,o.type,o.support,stages[o.id],String(rankedOrgs.find(x=>x.id===o.id)?.fit ?? o.fit)])];
     const csv = rows.map(row => row.map(value => '"' + value.replace(/"/g, '""') + '"').join(",")).join("\n");
