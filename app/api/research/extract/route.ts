@@ -11,6 +11,16 @@ const hostOf = (u:string) => { try { return new URL(u).hostname.replace(/^www\./
 function sentences(s:string) { return (s.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[]).map(clean).filter(x=>x.length>45); }
 function classify(title:string,text:string):"Person"|"Organisation"|"Source" { const t=(title+" "+text.slice(0,1200)).toLowerCase(); if (/\b(professor|dr\.?|researcher|founder|chief executive|ceo|director|lecturer|principal investigator|head of)\b/.test(t)) return "Person"; if (/\b(company|organisation|organization|university|institute|laboratory|lab|foundation|corporation|inc|ltd|limited|plc|association|society)\b/.test(t)) return "Organisation"; return "Source"; }
 function makeSummary(text:string,brief:string) { const ss=sentences(text).slice(0,80); const tokens=[...new Set(brief.toLowerCase().split(/[^a-z0-9+#]+/).filter(x=>x.length>3))].slice(0,60); const ranked=ss.map((s,i)=>({s,i,score:tokens.reduce((n,t)=>n+(s.toLowerCase().includes(t)?1:0),0)})).sort((a,b)=>b.score-a.score||a.i-b.i); return ranked.slice(0,3).sort((a,b)=>a.i-b.i).map(x=>x.s).join(" ") || ss.slice(0,2).join(" "); }
+async function generateAiSummary(text:string,brief:string,title:string) {
+ const key=process.env.GEMINI_API_KEY;
+ if(!key) return null;
+ const endpoint="https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="+encodeURIComponent(key);
+ const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:"Write a concise 2-sentence overview of this source for a partnership-intelligence product. Explain what the organisation/document/page is and only the most relevant facts for the user's event brief. Do not reproduce the webpage, navigation, cookie text, lists of unrelated links, or boilerplate. Do not infer sponsorship willingness, partnership history, identity, or claims not explicitly supported by the source. If this is a document, state its purpose and its most relevant finding. Use plain factual language. Return only the summary.\\n\\nEvent brief: "+brief+"\\nSource title: "+title+"\\nSource text:\\n"+text.slice(0,18000)}]}],generationConfig:{temperature:0.2,maxOutputTokens:140}}),cache:"no-store"});
+ if(!response.ok) throw new Error("Gemini summary failed ("+response.status+"). Check GEMINI_API_KEY and its quota.");
+ const payload=await response.json();
+ const summary=payload.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||"").join(" ").trim();
+ return summary||null;
+}
 function relevantEvidence(text:string,brief:string) { const tokens=[...new Set(brief.toLowerCase().split(/[^a-z0-9+#]+/).filter(x=>x.length>4))].slice(0,60); return sentences(text).map((s,i)=>({text:s,index:i,score:tokens.reduce((n,t)=>n+(s.toLowerCase().includes(t)?1:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,3); }
 export async function POST(request:NextRequest) {
  const user = await getAuthenticatedUser(request);
@@ -31,7 +41,7 @@ export async function POST(request:NextRequest) {
    if(!item.url) continue; const text=clean(item.raw_content||item.content||""); if(text.length<120) continue;
    const domain=hostOf(item.url); const sourceTitle=sources.find(s=>s.url===item.url)?.title||domain; const name=clean(sourceTitle.split(/\s+[|–—-]\s+|\s*:\s*/)[0]||domain).slice(0,140);
    const kind=classify(name,text); const identityKey=name.toLowerCase().replace(/[^a-z0-9]/g,"")||domain; const source={url:item.url,title:sourceTitle,domain};
-   const overview=makeSummary(text,body.brief||""); const evidence=relevantEvidence(text,body.brief||"").map(c=>({text:c.text,sourceUrl:item.url,sourceTitle}));
+   const overview=await generateAiSummary(text,body.brief||"",sourceTitle)||makeSummary(text,body.brief||""); const evidence=relevantEvidence(text,body.brief||"").map(c=>({text:c.text,sourceUrl:item.url,sourceTitle}));
    const expertise=expertiseTerms.filter(t=>text.toLowerCase().includes(t)).slice(0,8);
    const contributionSignals=sentences(text).filter(s=>roleTerms.some(t=>s.toLowerCase().includes(t))).slice(0,3);
    const contacts=[...new Set([...(text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)||[]),...(text.match(/https?:\/\/(?:www\.)?(?:linkedin\.com\/(?:in|company)\/|[^\s)"<>]*contact[^\s)"<>]*)/gi)||[])])].slice(0,6);
