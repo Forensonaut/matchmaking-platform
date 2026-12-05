@@ -215,12 +215,12 @@ export default function Home() {
           : "The research server returned an unreadable response.");
       }
       if (!response.ok) throw new Error(data.error || "Research request failed (HTTP " + response.status + ").");
-      setResearchResults(data.results || []); setResearchMeta({searchedAt:data.searchedAt,query:data.query}); setScreen("Research"); if(data.results?.length) await buildEvidenceProfiles(data.results);
+      setResearchResults(data.results || []); setResearchMeta({searchedAt:data.searchedAt,query:data.query}); setScreen("Research"); if(data.results?.length) await buildEvidenceProfiles(data.results, searchText);
       if (!data.results?.length) setResearchError("No results were returned. Try a broader or more specific query.");
     } catch (error) { setResearchError(error instanceof Error ? error.message : "Research request failed."); }
     finally { setResearchLoading(false); }
   }
-  async function buildEvidenceProfiles(sourceList:any[] = researchResults) {
+  async function buildEvidenceProfiles(sourceList:any[] = researchResults, briefText = researchQuery) {
     if (!sourceList.length) return;
     setProfileLoading(true); setProfileError(""); setResearchProfiles([]);
     try {
@@ -229,7 +229,7 @@ export default function Home() {
       const { data: { session } } = await supabase!.auth.getSession();
       if (!session?.access_token) throw new Error("Your session expired. Sign in again to extract research.");
       for (const batch of batches) {
-        const response = await fetch("/api/research/extract", { method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token}, body:JSON.stringify({sources:batch.map(item=>({url:item.url,title:item.title,score:item.score,matchLevel:item.matchLevel,matchedTerms:item.matchedTerms,excerpt:item.excerpt})), brief:researchQuery}) });
+        const response = await fetch("/api/research/extract", { method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token}, body:JSON.stringify({sources:batch.map(item=>({url:item.url,title:item.title,score:item.score,matchLevel:item.matchLevel,matchedTerms:item.matchedTerms,excerpt:item.excerpt})), brief:briefText}) });
         const raw = await response.text();
         let data: any = {};
         try { data = raw ? JSON.parse(raw) : {}; } catch { throw new Error("The extraction service returned an unreadable response."); }
@@ -262,7 +262,8 @@ export default function Home() {
     const purpose="Explore whether "+profile.name+" would consider contributing as a "+role+" partner to "+brief.name+".";
     const context="The event brings together "+brief.audience+" around "+brief.sector+" in "+brief.location+". Matchwork found this prospect through: "+(profile.relevance||"a live research search")+". Source context: "+evidence;
     const subject="Potential "+role+" collaboration with "+brief.name;
-    const message="Hello "+profile.name+" team,\n\nI am reaching out on behalf of "+(brief.name||"our event team")+". We are bringing together "+(brief.audience||"an interested professional audience")+" around "+(brief.sector||brief.description)+" in "+(brief.location||"our event location")+".\n\nI came across your publicly available information and thought there may be a relevant connection. "+evidence+"\n\nWould you be open to a short conversation about a potential "+role+" collaboration? We would be happy to share more about the event and discuss whether there is a fit.\n\nBest regards,\n"+(brief.name||"The event team")+" team";
+    const greeting=profile.kind==="Person"?"Hello "+profile.name+",":"Hello "+profile.name+" team,";
+    const message=greeting+"\n\nI am reaching out on behalf of "+(brief.name||"our event team")+". We are bringing together "+(brief.audience||"an interested professional audience")+" around "+(brief.sector||brief.description)+" in "+(brief.location||"our event location")+".\n\nI came across your publicly available information and thought there may be a relevant connection. "+evidence+"\n\nWould you be open to a short conversation about a potential "+role+" collaboration? We would be happy to share more about the event and discuss whether there is a fit.\n\nBest regards,\n"+(brief.name||"The event team")+" team";
     setResearchDraftMeta({to,subject,purpose,context,profileName:profile.name});
     setDraftMessage(message);
     setComposerOrg("research-outreach");
