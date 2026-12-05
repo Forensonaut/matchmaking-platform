@@ -10,7 +10,7 @@ type Stage = "Shortlisted" | "Contacted" | "In conversation" | "Confirmed";
 const initial: EventBrief = { name: "", description: "", sector: "", audience: "", location: "", partnerType: "any", goals: "" };
 
 const orgs: any[] = [];
-const initialStages: Record<string, Stage> = {};
+
 
 function Mark({ children }: { children: React.ReactNode }) { return <span className="brand-mark">{children}</span>; }
 function Avatar({ org, small = false }: { org: typeof orgs[number]; small?: boolean }) { return <span className={`org-avatar ${org.color} ${small ? "small" : ""}`}>{org.initials}</span>; }
