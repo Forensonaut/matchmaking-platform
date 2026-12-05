@@ -14,12 +14,25 @@ function makeSummary(text:string,brief:string) { const ss=sentences(text).slice(
 async function generateAiSummary(text:string,brief:string,title:string) {
  const key=process.env.GEMINI_API_KEY;
  if(!key) return null;
- const endpoint="https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="+encodeURIComponent(key);
- const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:"Write a concise 2-sentence overview of this source for a partnership-intelligence product. Explain what the organisation/document/page is and only the most relevant facts for the user's event brief. Do not reproduce the webpage, navigation, cookie text, lists of unrelated links, or boilerplate. Do not infer sponsorship willingness, partnership history, identity, or claims not explicitly supported by the source. If this is a document, state its purpose and its most relevant finding. Use plain factual language. Return only the summary.\\n\\nEvent brief: "+brief+"\\nSource title: "+title+"\\nSource text:\\n"+text.slice(0,18000)}]}],generationConfig:{temperature:0.2,maxOutputTokens:140}}),cache:"no-store"});
- if(!response.ok) throw new Error("Gemini summary failed ("+response.status+"). Check GEMINI_API_KEY and its quota.");
- const payload=await response.json();
- const summary=payload.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||"").join(" ").trim();
- return summary||null;
+ const prompt="Write a concise 2-sentence overview of this source for a partnership-intelligence product. Explain what the organisation/document/page is and only the most relevant facts for the user's event brief. Do not reproduce navigation, cookie text, unrelated links, or boilerplate. Do not infer sponsorship willingness, partnership history, identity, or unsupported claims. If this is a document, state its purpose and most relevant finding. Return only the summary.\\n\\nEvent brief: "+brief+"\\nSource title: "+title+"\\nSource text:\\n"+text.slice(0,18000);
+ const models=["gemini-2.5-flash","gemini-2.5-flash-lite","gemini-2.0-flash"];
+ let lastError="Gemini request failed.";
+ for(const model of models) {
+  const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:140}}),cache:"no-store"});
+  if(response.ok) {
+   const payload=await response.json();
+   const summary=payload.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||"").join(" ").trim();
+   if(summary) return summary;
+   lastError="Gemini returned no summary text.";
+   continue;
+  }
+  const detail=await response.text();
+  if(response.status===404 || response.status===400 && /model|not found|not supported/i.test(detail)) { lastError=model+" is unavailable for this API key/version."; continue; }
+  if(response.status===401 || response.status===403) throw new Error("Gemini rejected the API key or its permissions. Check GEMINI_API_KEY.");
+  if(response.status===429) throw new Error("Gemini rate or quota limit reached. Check your AI Studio quota.");
+  throw new Error("Gemini summary failed ("+response.status+"): "+detail.slice(0,220));
+ }
+ throw new Error(lastError+" Tried Gemini Flash model fallbacks. Check that your API key has access to the Gemini Developer API.");
 }
 function relevantEvidence(text:string,brief:string) { const tokens=[...new Set(brief.toLowerCase().split(/[^a-z0-9+#]+/).filter(x=>x.length>4))].slice(0,60); return sentences(text).map((s,i)=>({text:s,index:i,score:tokens.reduce((n,t)=>n+(s.toLowerCase().includes(t)?1:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,3); }
 export async function POST(request:NextRequest) {
