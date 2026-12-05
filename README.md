@@ -124,3 +124,13 @@ The current cloud workspace is one JSONB document per user. This is a pragmatic 
 
 ### AI-generated source overviews
 When `GEMINI_API_KEY` is configured, the extraction endpoint sends a limited excerpt of each extracted webpage to Gemini 2.5 Flash and requests a factual two-sentence overview tailored to the event brief. The prompt explicitly excludes navigation, boilerplate and unsupported claims. The original source links and evidence snippets remain available for verification; the AI overview is a convenience summary, not an independent source or verification. If the key is absent, the endpoint falls back to a short extractive summary. Gemini API quota and availability apply.
+
+
+## Plan tiers and enforced usage (December 2026)
+
+- Free: 5 successful research searches per calendar month, up to 10 extracted source pages per search, basic heuristic matching, and up to 25 saved prospects.
+- Premium (proposed £5/month): 30 successful research searches per calendar month, up to 24 extracted source pages per search, Gemini-generated source overviews, unlimited saved prospects, and CSV pipeline export.
+- Search usage is stored in the signed-in user's Supabase `workspace_state` record. The research API checks the saved plan and usage before performing a search; successful searches increment the monthly counter.
+- The extraction API reads the saved plan from Supabase before deciding the source-page cap and whether Gemini summaries are enabled.
+- Premium interest opens the Google Form configured by `NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL`. Selecting Premium and the one-month trial are demonstrations only: no card details, subscription, trial activation or payment processing.
+- The usage counter is a simple per-user workspace JSON value. It is suitable for a demonstration, but concurrent requests can race; replace it with an atomic database quota function before commercial launch.
