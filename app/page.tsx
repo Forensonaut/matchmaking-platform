@@ -95,7 +95,7 @@ export default function Home() {
     try {
       const response = await fetch("/api/research", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({query:researchQuery,scope:"worldwide",roles:[brief.partnerType,brief.goals],depth:"basic"}) });
       const responseText = await response.text();
-      let data: { error?: string; results?: ResearchResult[]; searchedAt?: string; query?: string };
+      let data: { error?: string; results?: any[]; searchedAt?: string; query?: string };
       try {
         data = responseText ? JSON.parse(responseText) : {};
       } catch {
