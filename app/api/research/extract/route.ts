@@ -20,7 +20,7 @@ async function generateAiSummary(text:string,brief:string,title:string) {
  const listResponse=await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100",{headers:{"x-goog-api-key":key},cache:"no-store"});
  if(listResponse.ok) {
   const listing=await listResponse.json();
-  available=(listing.models||[]).filter((m:any)=>(m.supportedGenerationMethods||[]).includes("generateContent")).map((m:any)=>String(m.name||"").replace(/^models\\//,""));
+  available=(listing.models||[]).filter((m:any)=>(m.supportedGenerationMethods||[]).includes("generateContent")).map((m:any)=>String(m.name||"").replace(/^models\//,""));
  } else {
   const detail=(await listResponse.text()).slice(0,180);
   if(listResponse.status===401||listResponse.status===403) throw new Error("Gemini rejected GEMINI_API_KEY. Create a Gemini Developer API key in Google AI Studio and check that the Generative Language API is enabled.");
