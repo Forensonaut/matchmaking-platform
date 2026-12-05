@@ -3,6 +3,9 @@
 import { useMemo, useState } from "react";
 import { rankPartners, type EventBrief } from "@/lib/matching";
 
+type Screen = "Overview" | "Discover" | "Organisations" | "Pipeline" | "Event brief";
+type Stage = "Shortlisted" | "Contacted" | "In conversation" | "Confirmed";
+
 const initial: EventBrief = {
   name: "Manchester Tech & Innovation Summit",
   description: "A student-led event bringing together people building software, AI and technology ventures.",
@@ -13,95 +16,92 @@ const initial: EventBrief = {
   goals: "Find sponsors who can support the event financially and contribute useful expertise."
 };
 
-const fields: { key: keyof EventBrief; label: string; hint: string; multiline?: boolean }[] = [
-  { key: "name", label: "Event name", hint: "e.g. Manchester Tech Summit" },
-  { key: "description", label: "What is the event about?", hint: "Describe the event and what makes it relevant.", multiline: true },
-  { key: "sector", label: "Sector / themes", hint: "e.g. AI, cybersecurity, climate tech" },
-  { key: "audience", label: "Who will attend?", hint: "e.g. students, founders, researchers" },
-  { key: "location", label: "Location", hint: "e.g. Manchester, UK" },
-  { key: "goals", label: "What would make this partnership valuable?", hint: "Describe the outcome you want.", multiline: true }
+const orgs = [
+  { id: "northstar", name: "Northstar Cloud", type: "Technology", initials: "N", color: "mint", description: "Cloud infrastructure and developer tools for the next generation of builders.", tags: ["Cloud", "Developer communities", "Education"], location: "United Kingdom", fit: 94, status: "High alignment", support: "Sponsorship · Mentors", evidence: "Illustrative profile · not verified" },
+  { id: "greengrid", name: "GreenGrid Energy", type: "Sustainability", initials: "G", color: "lime", description: "Clean energy organisation interested in climate innovation and sustainability.", tags: ["Climate tech", "Energy", "Innovation"], location: "Manchester, UK", fit: 82, status: "Good alignment", support: "Sponsorship · Judges", evidence: "Illustrative profile · not verified" },
+  { id: "founders", name: "Founders Network", type: "Entrepreneurship", initials: "F", color: "peach", description: "A community of founders and operators supporting student entrepreneurs.", tags: ["Startups", "Venture", "Mentorship"], location: "United Kingdom", fit: 79, status: "Good alignment", support: "Mentors · Speakers", evidence: "Illustrative profile · not verified" },
+  { id: "data", name: "Data Science Collective", type: "Research & AI", initials: "D", color: "lavender", description: "Practitioners and researchers in data science, machine learning and responsible AI.", tags: ["AI", "Research", "Data science"], location: "Manchester, UK", fit: 76, status: "Potential fit", support: "Speakers · Judges", evidence: "Illustrative profile · not verified" },
+  { id: "civic", name: "Civic Futures", type: "Public impact", initials: "C", color: "blue", description: "Public-interest innovation group working on digital inclusion and civic technology.", tags: ["Civic tech", "Digital inclusion", "Impact"], location: "United Kingdom", fit: 68, status: "Potential fit", support: "Judges · Strategic partners", evidence: "Illustrative profile · not verified" }
 ];
 
-export default function Home() {
-  const [brief, setBrief] = useState<EventBrief>(initial);
-  const [saved, setSaved] = useState<string[]>([]);
-  const [feedback, setFeedback] = useState<Record<string, string>>({});
-  const matches = useMemo(() => rankPartners(brief), [brief]);
+const initialStages: Record<string, Stage> = { northstar: "In conversation", greengrid: "Contacted", founders: "Shortlisted" };
 
-  function update(key: keyof EventBrief, value: string) {
-    setBrief((current) => ({ ...current, [key]: value }));
-  }
+function Mark({ children }: { children: React.ReactNode }) { return <span className="brand-mark">{children}</span>; }
+function Avatar({ org, small = false }: { org: typeof orgs[number]; small?: boolean }) { return <span className={`org-avatar ${org.color} ${small ? "small" : ""}`}>{org.initials}</span>; }
+function Button({ children, onClick, variant = "primary" }: { children: React.ReactNode; onClick?: () => void; variant?: "primary" | "secondary" | "quiet" }) { return <button onClick={onClick} className={`button button-${variant}`}>{children}</button>; }
+
+export default function Home() {
+  const [screen, setScreen] = useState<Screen>("Overview");
+  const [brief, setBrief] = useState<EventBrief>(initial);
+  const [saved, setSaved] = useState<string[]>(["northstar", "greengrid", "founders"]);
+  const [feedback, setFeedback] = useState<Record<string, string>>({});
+  const [stages, setStages] = useState<Record<string, Stage>>(initialStages);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("All partners");
+  const [selected, setSelected] = useState<string | null>(null);
+  const matches = useMemo(() => rankPartners(brief), [brief]);
+  const visibleOrgs = useMemo(() => orgs.filter(o => (filter === "All partners" || o.type === filter) && (o.name + o.description + o.tags.join(" ")).toLowerCase().includes(query.toLowerCase())), [filter, query]);
+  const selectedOrg = orgs.find(o => o.id === selected);
+  const pipeline = orgs.filter(o => stages[o.id]);
+  const nav: { label: Screen; icon: string; hint?: string }[] = [
+    { label: "Overview", icon: "◫" }, { label: "Discover", icon: "⌕", hint: "5" }, { label: "Organisations", icon: "▦" }, { label: "Pipeline", icon: "⇢", hint: String(pipeline.length) }, { label: "Event brief", icon: "▤" }
+  ];
+  function update(key: keyof EventBrief, value: string) { setBrief(current => ({ ...current, [key]: value })); }
+  function save(id: string) { setSaved(current => current.includes(id) ? current.filter(x => x !== id) : [...current, id]); }
+  function go(next: Screen) { setScreen(next); setSelected(null); }
 
   return (
-    <main className="min-h-screen">
-      <header className="border-b border-[#e5e9e6] bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#173f32] font-bold text-white">M</div>
-            <div><p className="font-semibold">matchmaking</p><p className="text-xs text-gray-500">Partnership intelligence</p></div>
-          </div>
-          <span className="rounded-full border border-[#d9e5dd] bg-[#f2f7f3] px-3 py-1 text-xs text-[#285d45]">MVP · Demo data</span>
+    <main className="workspace">
+      <aside className="sidebar">
+        <a href="/" className="brand-lockup"><Mark>m</Mark><span><strong>matchwork</strong><small>PARTNERSHIP INTELLIGENCE</small></span></a>
+        <div className="workspace-switch"><span className="workspace-avatar">MT</span><span><strong>Manchester Tech Society</strong><small>Workspace</small></span><span className="switch-chevron">⌄</span></div>
+        <p className="nav-caption">WORKSPACE</p>
+        <nav className="side-nav">{nav.map(item => <button key={item.label} onClick={() => go(item.label)} className={screen === item.label ? "nav-item active" : "nav-item"}><span className="nav-icon">{item.icon}</span><span>{item.label}</span>{item.hint && <em>{item.hint}</em>}</button>)}</nav>
+        <div className="sidebar-bottom">
+          <div className="help-card"><span className="help-spark">✳</span><strong>Make better introductions.</strong><p>Great partnerships start with the right context.</p><button onClick={() => go("Event brief")}>Improve your brief ↗</button></div>
+          <button className="nav-item"><span className="nav-icon">⚙</span>Settings</button>
+          <div className="user-row"><span className="user-avatar">TK</span><span><strong>Your workspace</strong><small>Free preview</small></span><span className="switch-chevron">•••</span></div>
         </div>
-      </header>
+      </aside>
 
-      <div className="mx-auto max-w-7xl px-6 py-10">
-        <section className="mb-9 max-w-3xl">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-[.18em] text-[#4b8067]">Find the right people to build with</p>
-          <h1 className="text-4xl font-semibold tracking-tight text-[#173f32] md:text-5xl">Better events start with better partnerships.</h1>
-          <p className="mt-4 leading-7 text-gray-600">Describe your event. Discover potential sponsors, mentors, judges and speakers ranked by estimated fit.</p>
-        </section>
+      <section className="main-panel">
+        <header className="topbar"><div className="breadcrumbs"><span>Workspace</span><b>/</b><strong>{screen}</strong></div><div className="top-actions"><span className="live-indicator"><i/> Demo workspace</span><button className="icon-button" aria-label="Notifications">♧</button><span className="user-avatar top-avatar">TK</span></div></header>
+        <div className="content-area">
+          {screen === "Overview" && <>
+            <div className="page-heading"><div><p className="eyebrow">SATURDAY, 5 DECEMBER 2026 <span>•</span> YOUR WORKSPACE</p><h1>Good afternoon.</h1><p className="subheading">Here’s what’s happening with your partnerships.</p></div><Button onClick={() => go("Event brief")}>＋ Create event brief</Button></div>
+            <section className="event-banner"><div className="event-banner-copy"><span className="banner-kicker">ACTIVE EVENT <i/> IN PLANNING</span><h2>{brief.name}</h2><p>{brief.description}</p><div className="banner-meta"><span>⌖ {brief.location}</span><span>◷ Date to be confirmed</span><span>♧ Student-led event</span></div><Button variant="secondary" onClick={() => go("Event brief")}>Edit event brief ↗</Button></div><div className="banner-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="orbit-core">m</div><span className="orbit-node node-one">N</span><span className="orbit-node node-two">G</span><span className="orbit-node node-three">F</span><span className="orbit-node node-four">D</span></div></section>
+            <div className="section-heading"><div><h2>Partnership overview</h2><p>Your current activity at a glance</p></div><span className="period-label">ALL TIME <span>⌄</span></span></div>
+            <div className="metric-grid"><Metric label="Potential matches" value="05" note="Across your event brief" icon="⌕"/><Metric label="Shortlisted" value={String(saved.length).padStart(2,"0")} note="Partners you’ve saved" icon="♡"/><Metric label="In conversation" value={String(Object.values(stages).filter(s => s === "In conversation").length).padStart(2,"0")} note="Active discussions" icon="↗"/><Metric label="Confirmed" value={String(Object.values(stages).filter(s => s === "Confirmed").length).padStart(2,"0")} note="Partnerships secured" icon="✓"/></div>
+            <div className="overview-grid"><section className="panel-card"><div className="card-heading"><div><h3>Recommended for you</h3><p>High-potential organisations based on your brief</p></div><button className="text-link" onClick={() => go("Discover")}>View all ↗</button></div><div className="recommend-list">{orgs.slice(0,3).map(o => <button className="recommend-row" key={o.id} onClick={() => { setSelected(o.id); go("Organisations"); }}><Avatar org={o}/><span className="recommend-info"><strong>{o.name}</strong><small>{o.type} · {o.location}</small></span><span className="fit-mini"><strong>{o.fit}%</strong><small>FIT</small></span><span className="row-arrow">↗</span></button>)}</div></section><section className="panel-card activity-card"><div className="card-heading"><div><h3>Partnership pipeline</h3><p>Keep every conversation moving</p></div><button className="text-link" onClick={() => go("Pipeline")}>Open pipeline ↗</button></div><div className="pipeline-summary">{(["Shortlisted","Contacted","In conversation","Confirmed"] as Stage[]).map((s,i) => <div className="pipeline-stage" key={s}><span className={`stage-dot stage-${i}`}/><span>{s}</span><strong>{Object.values(stages).filter(x => x === s).length}</strong></div>)}</div><p className="activity-footnote">Update a partner’s stage as your relationship progresses.</p></section></div>
+            <p className="demo-note"><span>ⓘ</span> Preview workspace with illustrative organisations and sample activity. No real partnerships or commitments are represented.</p>
+          </>}
 
-        <div className="grid gap-7 lg:grid-cols-[minmax(320px,.85fr)_minmax(0,1.15fr)]">
-          <section className="h-fit rounded-2xl border border-[#e4e9e5] bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-semibold">Your event brief</h2>
-            <p className="mb-5 mt-1 text-sm text-gray-500">The better the brief, the better the shortlist.</p>
-            <div className="space-y-4">
-              {fields.map((field) => (
-                <label key={field.key} className="block">
-                  <span className="mb-1.5 block text-sm font-medium text-gray-700">{field.label}</span>
-                  {field.multiline ? (
-                    <textarea rows={3} value={brief[field.key]} onChange={(e) => update(field.key, e.target.value)} placeholder={field.hint} className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-[#5b9274]" />
-                  ) : (
-                    <input value={brief[field.key]} onChange={(e) => update(field.key, e.target.value)} placeholder={field.hint} className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-[#5b9274]" />
-                  )}
-                </label>
-              ))}
-              <label className="block">
-                <span className="mb-1.5 block text-sm font-medium text-gray-700">Partner type</span>
-                <select value={brief.partnerType} onChange={(e) => update("partnerType", e.target.value)} className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm">
-                  <option value="sponsorship">Sponsor</option><option value="mentors">Mentor</option><option value="judges">Judge</option><option value="speakers">Speaker</option><option value="partners">Strategic partner</option><option value="any">Any partner</option>
-                </select>
-              </label>
-            </div>
-            <div className="mt-5 rounded-xl bg-[#f4f7f4] p-4 text-xs leading-5 text-gray-600">Prototype ranking uses transparent keyword and fit signals. Profiles are illustrative; availability, contacts and willingness are not verified.</div>
-          </section>
+          {screen === "Discover" && <>
+            <div className="page-heading"><div><p className="eyebrow">FIND YOUR NEXT CONNECTION</p><h1>Discover partners.</h1><p className="subheading">A considered shortlist, not another endless directory.</p></div><Button onClick={() => go("Event brief")}>Edit matching criteria ↗</Button></div>
+            <div className="discover-toolbar"><div className="search-box"><span>⌕</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search organisations, sectors, expertise..." /></div><select value={filter} onChange={e => setFilter(e.target.value)}><option>All partners</option>{Array.from(new Set(orgs.map(o=>o.type))).map(t=><option key={t}>{t}</option>)}</select><span className="result-count">{visibleOrgs.length} organisations</span></div>
+            <div className="discover-layout"><div className="match-list">{visibleOrgs.map((o,i)=><article className={selected===o.id?"match-card selected":"match-card"} key={o.id}><div className="match-top"><Avatar org={o}/><div className="match-identity"><strong>{o.name}</strong><small>{o.type} <span>·</span> {o.location}</small></div><div className="fit-score"><strong>{o.fit}%</strong><small>EST. FIT</small></div></div><p className="match-description">{o.description}</p><div className="tag-row">{o.tags.map(t=><span className="tag" key={t}>{t}</span>)}</div><div className="match-bottom"><span className="fit-status"><i/> {o.status}</span><div><button className="small-action" onClick={()=>setSelected(o.id)}>View profile</button><button className={saved.includes(o.id)?"small-action saved":"small-action"} onClick={()=>save(o.id)}>{saved.includes(o.id)?"♥ Saved":"＋ Shortlist"}</button></div></div></article>)}</div><aside className="insight-panel"><span className="insight-icon">✳</span><p className="eyebrow">MATCH INTELLIGENCE</p><h3>Fit is more than a keyword.</h3><p>Explore alignment across sector, audience, geography and the kind of support your event needs.</p><div className="insight-divider"/><strong>What shapes this shortlist</strong><ul><li><span>01</span> Sector & theme relevance</li><li><span>02</span> Audience alignment</li><li><span>03</span> Geographic relevance</li><li><span>04</span> Partner role suitability</li></ul><p className="insight-disclaimer">Scores are heuristic estimates using demo profiles, not verified recommendations.</p></aside></div>
+          </>}
 
-          <section>
-            <div className="mb-4"><h2 className="text-xl font-semibold">Recommended matches</h2><p className="mt-1 text-sm text-gray-500">{matches.length} potential partners · ranked by estimated fit</p></div>
-            <div className="space-y-4">
-              {matches.map((partner, index) => (
-                <article key={partner.id} className="rounded-2xl border border-[#e4e9e5] bg-white p-5 shadow-sm">
-                  <div className="flex items-start justify-between gap-3">
-                    <div><span className="text-xs text-gray-400">0{index + 1} · {partner.category}</span><h3 className="mt-1 text-lg font-semibold">{partner.name}</h3></div>
-                    <div className="text-right"><p className="text-2xl font-semibold text-[#285d45]">{partner.score}</p><p className="text-[10px] uppercase tracking-wide text-gray-400">Fit score</p></div>
-                  </div>
-                  <p className="mt-3 text-sm leading-6 text-gray-600">{partner.description}</p>
-                  <p className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-gray-500">Why this match?</p>
-                  <ul className="grid gap-1.5 sm:grid-cols-2">{partner.reasons.map((reason) => <li key={reason} className="text-xs text-gray-600">✓ {reason}</li>)}</ul>
-                  <p className="mt-3 border-t border-gray-100 pt-3 text-[11px] text-gray-400">Illustrative demo profile. Verify the organisation and its interests before outreach.</p>
-                  <div className="mt-4 flex flex-wrap items-center gap-2">
-                    <button onClick={() => setSaved((current) => current.includes(partner.id) ? current.filter((id) => id !== partner.id) : [...current, partner.id])} className={`rounded-lg px-3 py-2 text-xs font-medium ${saved.includes(partner.id) ? "bg-[#173f32] text-white" : "border border-gray-200 text-gray-700"}`}>{saved.includes(partner.id) ? "✓ Saved" : "Save match"}</button>
-                    <button onClick={() => setFeedback((current) => ({ ...current, [partner.id]: "Good fit" }))} className="rounded-lg border border-gray-200 px-3 py-2 text-xs">Good fit</button>
-                    <button onClick={() => setFeedback((current) => ({ ...current, [partner.id]: "Not a fit" }))} className="rounded-lg border border-gray-200 px-3 py-2 text-xs">Not a fit</button>
-                    {feedback[partner.id] && <span className="text-xs text-[#397457]">{feedback[partner.id]} · local demo only</span>}
-                  </div>
-                </article>
-              ))}
-            </div>
-          </section>
+          {screen === "Organisations" && <>
+            <div className="page-heading"><div><p className="eyebrow">YOUR PARTNER DIRECTORY</p><h1>Organisations.</h1><p className="subheading">Get the context you need before making an introduction.</p></div><Button onClick={() => go("Discover")}>＋ Find organisations</Button></div>
+            {selectedOrg ? <div className="profile-view"><button className="back-link" onClick={()=>setSelected(null)}>← Back to directory</button><div className="profile-hero"><Avatar org={selectedOrg}/><div><p className="eyebrow">{selectedOrg.type.toUpperCase()}</p><h2>{selectedOrg.name}</h2><p>{selectedOrg.description}</p></div><div className="profile-fit"><strong>{selectedOrg.fit}%</strong><small>ESTIMATED FIT</small></div></div><div className="profile-columns"><section className="panel-card"><h3>Areas of interest</h3><div className="tag-row">{selectedOrg.tags.map(t=><span className="tag" key={t}>{t}</span>)}</div><h3 className="profile-subhead">Potential contribution</h3><p>{selectedOrg.support}</p><h3 className="profile-subhead">Location</h3><p>{selectedOrg.location}</p></section><section className="panel-card"><h3>Match context</h3><p className="profile-copy">This illustrative profile shares themes with your event brief. Confirm its current priorities, eligibility and capacity directly before outreach.</p><div className="evidence-box">ⓘ {selectedOrg.evidence}</div><Button onClick={()=>save(selectedOrg.id)} variant={saved.includes(selectedOrg.id)?"secondary":"primary"}>{saved.includes(selectedOrg.id)?"♥ In shortlist":"＋ Add to shortlist"}</Button></section></div></div> : <div className="directory-grid">{orgs.map(o=><button className="directory-card" key={o.id} onClick={()=>setSelected(o.id)}><div className="directory-card-top"><Avatar org={o}/><span className="directory-arrow">↗</span></div><strong>{o.name}</strong><small>{o.type} · {o.location}</small><p>{o.description}</p><div className="tag-row">{o.tags.slice(0,2).map(t=><span className="tag" key={t}>{t}</span>)}</div><div className="directory-fit"><span>Estimated alignment</span><strong>{o.fit}%</strong></div></button>)}</div>}
+            <p className="demo-note"><span>ⓘ</span> All organisation profiles shown are fictional examples created for this prototype.</p>
+          </>}
+
+          {screen === "Pipeline" && <>
+            <div className="page-heading"><div><p className="eyebrow">RELATIONSHIP MANAGEMENT</p><h1>Partnership pipeline.</h1><p className="subheading">From first shortlist to a confirmed collaboration.</p></div><Button onClick={()=>go("Discover")}>＋ Add a partner</Button></div>
+            <div className="pipeline-board">{(["Shortlisted","Contacted","In conversation","Confirmed"] as Stage[]).map((stage,i)=><section className="pipeline-column" key={stage}><div className="column-heading"><span className={`stage-dot stage-${i}`}/><strong>{stage}</strong><em>{pipeline.filter(o=>stages[o.id]===stage).length}</em></div>{pipeline.filter(o=>stages[o.id]===stage).map(o=><article className="pipeline-card" key={o.id}><div className="pipeline-card-head"><Avatar org={o} small/><button className="row-arrow" onClick={()=>{setSelected(o.id);go("Organisations");}}>↗</button></div><strong>{o.name}</strong><small>{o.type}</small><p>{o.support}</p><label>Update stage<select value={stages[o.id]} onChange={e=>setStages(current=>({...current,[o.id]:e.target.value as Stage}))}>{(["Shortlisted","Contacted","In conversation","Confirmed"] as Stage[]).map(s=><option key={s}>{s}</option>)}</select></label></article>)}</section>)}</div><p className="demo-note"><span>ⓘ</span> Pipeline stages are stored in this browser session only. No outreach has been sent.</p>
+          </>}
+
+          {screen === "Event brief" && <>
+            <div className="page-heading"><div><p className="eyebrow">MATCHING CONTEXT</p><h1>Shape your brief.</h1><p className="subheading">Give the matching engine the context behind your event and the relationships you want to build.</p></div><span className="saved-indicator">● Changes update your shortlist</span></div>
+            <div className="brief-layout"><section className="panel-card brief-form"><div className="form-section-title"><span>01</span><div><h3>Event fundamentals</h3><p>Set the scene for potential partners.</p></div></div><FormField label="Event name"><input value={brief.name} onChange={e=>update("name",e.target.value)}/></FormField><FormField label="What is the event about?"><textarea rows={3} value={brief.description} onChange={e=>update("description",e.target.value)}/></FormField><div className="form-two"><FormField label="Sector / themes"><input value={brief.sector} onChange={e=>update("sector",e.target.value)}/></FormField><FormField label="Audience"><input value={brief.audience} onChange={e=>update("audience",e.target.value)}/></FormField></div><FormField label="Location"><input value={brief.location} onChange={e=>update("location",e.target.value)}/></FormField><div className="form-section-title second"><span>02</span><div><h3>Partnership goals</h3><p>Tell us what a valuable collaboration looks like.</p></div></div><FormField label="Partner type"><select value={brief.partnerType} onChange={e=>update("partnerType",e.target.value)}><option value="sponsorship">Sponsor</option><option value="mentors">Mentor</option><option value="judges">Judge</option><option value="speakers">Speaker</option><option value="partners">Strategic partner</option><option value="any">Any partner</option></select></FormField><FormField label="What would make this partnership valuable?"><textarea rows={4} value={brief.goals} onChange={e=>update("goals",e.target.value)}/></FormField><div className="form-actions"><span>✓ Your changes are reflected in the demo shortlist.</span><Button onClick={()=>go("Discover")}>View matches ↗</Button></div></section><aside className="brief-aside"><span className="insight-icon">✳</span><h3>Better context. Better connections.</h3><p>Strong briefs explain not only what you need, but why the right organisation would care.</p><div className="brief-tip"><strong>Try being specific</strong><p>Instead of “looking for sponsors”, explain your audience, reach, themes and what partners can contribute.</p></div><p className="insight-disclaimer">This prototype uses transparent keyword-based scoring. It does not yet use an AI model or learn from feedback.</p></aside></div>
+          </>}
         </div>
-        <footer className="mt-12 border-t border-gray-200 pt-5 text-xs text-gray-400">Matchmaking MVP · Illustrative profiles · Heuristic scores, not verified partner commitments.</footer>
-      </div>
+      </section>
     </main>
   );
 }
+
+function Metric({label,value,note,icon}:{label:string;value:string;note:string;icon:string}) { return <div className="metric-card"><div className="metric-top"><span>{label}</span><i>{icon}</i></div><strong>{value}</strong><small>{note}</small></div>; }
+function FormField({label,children}:{label:string;children:React.ReactNode}) { return <label className="form-field"><span>{label}</span>{children}</label>; }
