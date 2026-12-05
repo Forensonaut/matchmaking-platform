@@ -250,7 +250,9 @@ export async function POST(request: NextRequest) {
   }
 
   // Accept the documented variable plus common Vercel naming conventions.
-  const key = (process.env.open_router_key || process.env.OPENROUTER_API_KEY || process.env.OPEN_ROUTER_KEY || "").trim();
+  const key = [process.env.open_router_key, process.env.OPENROUTER_API_KEY, process.env.OPEN_ROUTER_KEY]
+    .map(value => value?.trim())
+    .find((value): value is string => Boolean(value)) || "";
   if (!key) {
     return NextResponse.json({
       error: "OpenRouter is not configured. Add open_router_key to .env.local and your deployment environment."
