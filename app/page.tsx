@@ -357,7 +357,7 @@ const premiumInterestUrl = process.env.NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL;
     <main className="workspace">
       <aside className="sidebar">
         <a href="/landing" className="brand-lockup"><Mark>m</Mark><span><strong>matchwork</strong><small>PARTNERSHIP INTELLIGENCE</small></span></a>
-        <button type="button" className="workspace-switch" onClick={()=>go("Settings")} aria-label="Edit workspace name"><span className="workspace-avatar">{workspaceName.split(/\\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"W"}</span><span><strong>{workspaceName}</strong><small>Private workspace · Edit in Settings</small></span><span className="switch-chevron">⌄</span></button>
+        <button type="button" className="workspace-switch" onClick={()=>go("Settings")} aria-label="Edit workspace name"><span className="workspace-avatar">{workspaceName.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"W"}</span><span><strong>{workspaceName}</strong><small>Private workspace · Edit in Settings</small></span><span className="switch-chevron">⌄</span></button>
         <p className="nav-caption">WORKSPACE</p>
         <nav className="side-nav">{nav.map(item => <button key={item.label} onClick={() => go(item.label)} className={screen === item.label ? "nav-item active" : "nav-item"}><span className="nav-icon">{item.icon}</span><span>{item.label}</span>{item.hint && <em>{item.hint}</em>}</button>)}</nav>
         <div className="sidebar-bottom">
