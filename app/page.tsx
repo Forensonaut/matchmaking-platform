@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createClient, type User } from "@supabase/supabase-js";
 import { rankPartners, type EventBrief } from "@/lib/matching";
 
-type Screen = "Overview" | "Research" | "Discover" | "Organisations" | "Pipeline" | "Event brief";
+type Screen = "Overview" | "Research" | "Discover" | "Organisations" | "Pipeline" | "Event brief" | "Settings";
 type Stage = "Shortlisted" | "Contacted" | "In conversation" | "Confirmed";
 
 const initial: EventBrief = { name: "", description: "", sector: "", audience: "", location: "", partnerType: "any", goals: "" };
@@ -61,6 +61,9 @@ export default function Home() {
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
   const [syncError, setSyncError] = useState("");
   const [authError, setAuthError] = useState("");
+  const [privacyConsent, setPrivacyConsent] = useState(false);
+  const [planTier, setPlanTier] = useState<"Free" | "Premium">("Free");
+  const [trialSelected, setTrialSelected] = useState(false);
   const [screen, setScreen] = useState<Screen>("Discover");
   const [brief, setBrief] = useState<EventBrief>(initial);
   const [saved, setSaved] = useState<string[]>([]);
@@ -134,7 +137,9 @@ export default function Home() {
         if (Array.isArray(workspace.saved)) setSaved(workspace.saved.filter((id:string)=>!demoIds.has(id)));
         if (workspace.stages) setStages(Object.fromEntries(Object.entries(workspace.stages).filter(([id])=>!demoIds.has(id))));
         if (workspace.feedback) setFeedbackReasons(workspace.feedback);
-        if (Array.isArray(workspace.customOrgs)) setCustomOrgs(workspace.customOrgs);
+        if (Array.isArray(workspace.customOrgs)) setCustomOrgs(workspace.customOrgs.filter((o:any)=>!new Set(["Northstar Cloud","GreenGrid Energy","Founders Network","Orbit Foundry","BrightPath Learning","Northern Makers Guild","Responsible AI Lab","Impact Collective","Pixel Studio","Data for Good","Civic Futures"]).has(String(o?.name||""))));
+        if (workspace.planTier === "Free" || workspace.planTier === "Premium") setPlanTier(workspace.planTier);
+        if (typeof workspace.trialSelected === "boolean") setTrialSelected(workspace.trialSelected);
         if (workspace.contactNotes) setContactNotes(workspace.contactNotes);
       }
       setHydrated(true);
@@ -145,7 +150,7 @@ export default function Home() {
 
   useEffect(() => {
     if (!supabase || !authUser || !hydrated) return;
-    const workspace = { brief, saved, stages, feedback: feedbackReasons, customOrgs, contactNotes };
+    const workspace = { brief, saved, stages, feedback: feedbackReasons, customOrgs, contactNotes, planTier, trialSelected };
     const timeout = window.setTimeout(async () => {
       const { error } = await supabase.from("workspace_state").upsert(
         { user_id: authUser.id, workspace, updated_at: new Date().toISOString() },
@@ -155,10 +160,11 @@ export default function Home() {
       else setSyncError("");
     }, 700);
     return () => window.clearTimeout(timeout);
-  }, [supabase, authUser, hydrated, brief, saved, stages, feedbackReasons, customOrgs, contactNotes]);
+  }, [supabase, authUser, hydrated, brief, saved, stages, feedbackReasons, customOrgs, contactNotes, planTier, trialSelected]);
 
   async function signInWithGoogle() {
     if (!supabase) return;
+    if (!privacyConsent) { setAuthError("Please review and accept the data-processing consent before continuing."); return; }
     setAuthError("");
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
@@ -196,7 +202,7 @@ export default function Home() {
   const selectedOrg = rankedOrgs.find(o => o.id === selected);
   const pipeline = [...orgs, ...customOrgs].filter(o => stages[o.id]);
   const nav: { label: Screen; icon: string; hint?: string }[] = [
-    { label: "Overview", icon: "◫" }, { label: "Research", icon: "⌕", hint: "LIVE" }, { label: "Discover", icon: "⌕", hint: String(rankedOrgs.length) }, { label: "Organisations", icon: "▦" }, { label: "Pipeline", icon: "⇢", hint: String(pipeline.length) }, { label: "Event brief", icon: "▤" }
+    { label: "Overview", icon: "◫" }, { label: "Research", icon: "⌕", hint: "LIVE" }, { label: "Discover", icon: "⌕" }, { label: "Organisations", icon: "▦" }, { label: "Pipeline", icon: "⇢", hint: String(pipeline.length) }, { label: "Event brief", icon: "▤" }, { label: "Settings", icon: "⚙" }
   ];
   async function runResearch(searchText = researchQuery) {
     if (!searchText.trim()) { setResearchError("Complete your event criteria before searching."); return; }
@@ -316,7 +322,7 @@ export default function Home() {
     return <main className="auth-screen"><section className="auth-card"><Mark>m</Mark><h1>{authLoading ? "Checking your session…" : "Loading your workspace…"}</h1><p>Your Matchwork data is stored in Supabase.</p></section></main>;
   }
   if (!authUser) {
-    return <main className="auth-screen"><section className="auth-card"><Mark>m</Mark><p className="eyebrow">PARTNERSHIP INTELLIGENCE</p><h1>Welcome to Matchwork.</h1><p>Sign in to access your saved organisations, research and partnership pipeline from any device.</p><button className="button button-primary auth-google-button" onClick={signInWithGoogle}>Continue with Google</button>{authError && <p className="auth-error" role="alert">{authError}</p>}<p className="auth-help">Your workspace is stored in a shared Supabase project with private, user-scoped access.</p></section></main>;
+    return <main className="auth-screen"><section className="auth-card"><Mark>m</Mark><p className="eyebrow">PARTNERSHIP INTELLIGENCE</p><h1>Welcome to Matchwork.</h1><p>Sign in to access your saved organisations, research and partnership pipeline from any device.</p><label className="consent-check"><input type="checkbox" checked={privacyConsent} onChange={e=>setPrivacyConsent(e.target.checked)}/><span>I consent to Matchwork processing my account details and the event, prospect and contact information I choose to submit, so it can provide saved workspaces and partnership research. My information is not shared with other users or contacted on my behalf without my action. <a href="/privacy" target="_blank" rel="noreferrer">Privacy details</a>.</span></label><button className="button button-primary auth-google-button" onClick={signInWithGoogle} disabled={!privacyConsent}>Continue with Google</button>{authError && <p className="auth-error" role="alert">{authError}</p>}<p className="auth-help">Your workspace is stored in your private, user-scoped Supabase account. You can change your plan at any time in Settings.</p></section></main>;
   }
   if (!hydrated) {
     return <main className="auth-screen"><section className="auth-card"><Mark>m</Mark><h1>Workspace unavailable.</h1><p>{syncError || "Matchwork could not safely load your saved workspace."}</p><button className="button button-secondary" onClick={() => window.location.reload()}>Retry</button><button className="button button-quiet" onClick={signOut}>Sign out</button></section></main>;
@@ -331,8 +337,8 @@ export default function Home() {
         <nav className="side-nav">{nav.map(item => <button key={item.label} onClick={() => go(item.label)} className={screen === item.label ? "nav-item active" : "nav-item"}><span className="nav-icon">{item.icon}</span><span>{item.label}</span>{item.hint && <em>{item.hint}</em>}</button>)}</nav>
         <div className="sidebar-bottom">
           <div className="help-card"><span className="help-spark">✳</span><strong>Make better introductions.</strong><p>Great partnerships start with the right context.</p><button onClick={() => go("Event brief")}>Improve your brief ↗</button></div>
-          <button className="nav-item"><span className="nav-icon">⚙</span>Settings</button>
-          <div className="user-row"><span className="user-avatar">TK</span><span><strong>Your workspace</strong><small>Free preview</small></span><span className="switch-chevron">•••</span></div>
+          <button onClick={()=>go("Settings")} className={screen === "Settings" ? "nav-item active" : "nav-item"}><span className="nav-icon">⚙</span><span>Settings</span></button>
+          <div className="user-row"><span className="user-avatar">{(authUser.email||"U").slice(0,1).toUpperCase()}</span><span><strong>{authUser.email||"Your workspace"}</strong><small>{planTier} preview</small></span><span className="switch-chevron">•••</span></div>
         </div>
       </aside>
 
@@ -346,7 +352,7 @@ export default function Home() {
             <div className="section-heading"><div><h2>Partnership overview</h2><p>Your current activity at a glance</p></div><span className="period-label">ALL TIME <span>⌄</span></span></div>
             <div className="metric-grid"><Metric label="Potential matches" value={String(rankedOrgs.length).padStart(2,"0")} note="Across your demo directory" icon="⌕"/><Metric label="Shortlisted" value={String(saved.length).padStart(2,"0")} note="Partners you’ve saved" icon="♡"/><Metric label="In conversation" value={String(Object.values(stages).filter(s => s === "In conversation").length).padStart(2,"0")} note="Active discussions" icon="↗"/><Metric label="Confirmed" value={String(Object.values(stages).filter(s => s === "Confirmed").length).padStart(2,"0")} note="Partnerships secured" icon="✓"/></div>
             <div className="overview-grid"><section className="panel-card"><div className="card-heading"><div><h3>Recommended for you</h3><p>High-potential organisations based on your brief</p></div><button className="text-link" onClick={() => go("Discover")}>View all ↗</button></div><div className="recommend-list">{rankedOrgs.slice().sort((a,b)=>b.fit-a.fit).slice(0,3).map(o => <button className="recommend-row" key={o.id} onClick={() => { go("Organisations"); setSelected(o.id); }}><Avatar org={o}/><span className="recommend-info"><strong>{o.name}</strong><small>{o.type} · {o.location}</small></span><span className="fit-mini"><strong>{o.fit}%</strong><small>FIT</small></span><span className="row-arrow">↗</span></button>)}</div></section><section className="panel-card activity-card"><div className="card-heading"><div><h3>Partnership pipeline</h3><p>Keep every conversation moving</p></div><button className="text-link" onClick={() => go("Pipeline")}>Open pipeline ↗</button></div><div className="pipeline-summary">{(["Shortlisted","Contacted","In conversation","Confirmed"] as Stage[]).map((s,i) => <div className="pipeline-stage" key={s}><span className={`stage-dot stage-${i}`}/><span>{s}</span><strong>{Object.values(stages).filter(x => x === s).length}</strong></div>)}</div><p className="activity-footnote">Update a partner’s stage as your relationship progresses.</p></section></div>
-            <div className="demo-controls"><span>DEMO DATASET · {rankedOrgs.length} SAMPLE ORGANISATIONS</span><button onClick={resetDemo}>↺ Reset demo workspace</button></div><p className="demo-note"><span>ⓘ</span> Preview workspace with synthetic organisations and sample activity. No real partnerships or commitments are represented.</p>
+            {rankedOrgs.length>0 && <div className="demo-controls"><span>YOUR SAVED PROSPECTS · {rankedOrgs.length}</span><button onClick={resetDemo}>↺ Clear workspace data</button></div>}<p className="demo-note"><span>ⓘ</span> Your workspace only shows prospects you save or add. No sample recommendations are preloaded.</p>
           </>}
 
           {screen === "Research" && <>
@@ -391,7 +397,7 @@ export default function Home() {
               <div className="form-two"><label className="form-field"><span>Location / geography</span><input value={brief.location} onChange={e=>update("location",e.target.value)} placeholder="Worldwide, UK, Singapore…"/></label><label className="form-field"><span>What should partners contribute?</span><input value={brief.goals} onChange={e=>update("goals",e.target.value)} placeholder="Funding, judges, speakers, expertise…"/></label></div>
               <div className="research-search-footer"><span>Worldwide search is the default. Add a country, city or region to narrow the results.</span><Button onClick={()=>{const q=[brief.name,brief.description,brief.sector,brief.audience,brief.location,brief.partnerType==="any"?"":brief.partnerType,brief.goals].filter(Boolean).join(". ");setResearchQuery(q);runResearch(q);}}>{researchLoading?"Searching…":"Discover suggestions ↗"}</Button></div>
             </section>
-            <div className="research-empty research-empty-start"><span>✳</span><h2>{researchMeta?"Your live results are ready.":"Your shortlist starts with your criteria."}</h2><p>{researchMeta?"Open Research to review extracted profiles and source evidence.":"Nothing is recommended or preselected. Matchwork only searches after you submit your criteria."}</p>{researchMeta&&<Button onClick={()=>go("Research")}>View live results ↗</Button>}</div>
+            {!researchMeta && <div className="research-empty research-empty-start"><span>✳</span><h2>Your shortlist starts with your criteria.</h2><p>Nothing is recommended or preselected. Matchwork only searches after you submit your criteria.</p></div>}{researchMeta && <div className="research-empty research-empty-start"><span>✳</span><h2>Your live results are ready.</h2><p>Open Research to review extracted profiles and source evidence.</p><Button onClick={()=>go("Research")}>View live results ↗</Button></div>}
           </>}
           {screen === "Organisations" && <>
             <div className="page-heading"><div><p className="eyebrow">YOUR PARTNER DIRECTORY</p><h1>Organisations.</h1><p className="subheading">Get the context you need before making an introduction.</p></div><Button onClick={() => go("Discover")}>＋ Find organisations</Button></div>
@@ -404,6 +410,15 @@ export default function Home() {
             <div className="pipeline-board">{(["Shortlisted","Contacted","In conversation","Confirmed"] as Stage[]).map((stage,i)=><section className="pipeline-column" key={stage}><div className="column-heading"><span className={`stage-dot stage-${i}`}/><strong>{stage}</strong><em>{pipeline.filter(o=>stages[o.id]===stage).length}</em></div>{pipeline.filter(o=>stages[o.id]===stage).map(o=><article className="pipeline-card" key={o.id}><div className="pipeline-card-head"><Avatar org={o} small/><button className="row-arrow" onClick={()=>{go("Organisations");setSelected(o.id);}}>↗</button></div><strong>{o.name}</strong><small>{o.type}</small><p>{o.support}</p><button className="pipeline-draft" onClick={()=>draftIntro(o.id)}>✉ Draft introduction</button><label>Contact notes<textarea rows={2} placeholder="Log a reply, meeting or next step..." value={contactNotes[o.id]||""} onChange={e=>setContactNotes(v=>({...v,[o.id]:e.target.value}))}/></label><label>Update stage<select value={stages[o.id]} onChange={e=>setStages(current=>({...current,[o.id]:e.target.value as Stage}))}>{(["Shortlisted","Contacted","In conversation","Confirmed"] as Stage[]).map(s=><option key={s}>{s}</option>)}</select></label></article>)}</section>)}</div><p className="demo-note"><span>ⓘ</span> Pipeline stages sync to your Supabase cloud workspace. No outreach has been sent.</p>
           </>}
 
+          {screen === "Settings" && <>
+            <div className="page-heading"><div><p className="eyebrow">ACCOUNT & PREFERENCES</p><h1>Settings.</h1><p className="subheading">Manage your workspace, privacy and demonstration plan.</p></div><span className="saved-indicator">{planTier} plan selected</span></div>
+            <section className="panel-card settings-panel"><div className="settings-section-head"><div><h2>Your plan</h2><p>Choose the Matchwork experience to preview. These plans are not connected to billing.</p></div><span className="demo-plan-tag">DEMO MODE · NO PAYMENT</span></div>
+              <div className="plan-grid"><article className={planTier==="Free"?"plan-card selected":"plan-card"}><div className="plan-card-head"><div><p className="eyebrow">STARTER</p><h3>Free</h3></div><strong>£0<span>/month</span></strong></div><p className="plan-description">Explore partner discovery and manage a focused shortlist.</p><ul><li>5 live research searches per month (demo allowance)</li><li>Up to 10 source pages per search</li><li>Basic fit scoring across sector, audience and role</li><li>Save up to 25 prospects</li><li>Editable outreach drafts and copy-to-clipboard</li><li>One workspace and partnership pipeline</li></ul><button className={planTier==="Free"?"button button-primary":"button button-secondary"} onClick={()=>{setPlanTier("Free");setTrialSelected(false);notify("Free plan selected — demonstration only");}}>{planTier==="Free"?"Current selection":"Choose Free"}</button></article>
+              <article className={planTier==="Premium"?"plan-card premium selected":"plan-card premium"}><div className="plan-card-head"><div><p className="eyebrow">MORE INTELLIGENCE</p><h3>Premium</h3></div><strong>£5<span>/month</span></strong></div><p className="plan-description">Everything in Free, with more research capacity and richer prospect intelligence.</p><ul><li>Everything included in Free</li><li>30 live research searches per month (proposed allowance)</li><li>Up to 24 source pages per search</li><li>AI-generated prospect overviews when AI service is available</li><li>Expanded match breakdowns and evidence summaries</li><li>Unlimited saved prospects (proposed)</li><li>CSV pipeline export and advanced shortlist filters</li></ul><button className={planTier==="Premium"?"button button-primary":"button button-secondary"} onClick={()=>{setPlanTier("Premium");setTrialSelected(false);notify("Premium selected — no payment will be taken");}}>{planTier==="Premium"?"Premium selected":"Choose Premium"}</button><button className="trial-button" onClick={()=>{setPlanTier("Premium");setTrialSelected(true);notify("One-month Premium trial selected — demo only");}}>Start 1-month free trial</button><small className="trial-note">After the trial, the proposed price is £5/month. This prototype does not collect card details, start a real trial or charge you.</small></article></div>
+              <div className="settings-note"><strong>Subscription status</strong><p>{planTier==="Premium"?(trialSelected?"Premium · one-month trial selected (visual demo)":"Premium selected (visual demo)"):"Free plan selected"}.</p><p>No payment provider is connected. Plan selection only changes this demonstration interface; no subscription or charge is created.</p></div>
+            </section>
+            <section className="panel-card settings-panel"><div className="settings-section-head"><div><h2>Privacy & account</h2><p>Review how your workspace information is handled.</p></div></div><div className="settings-note"><strong>Workspace data</strong><p>Your event briefs, saved prospects, notes and plan preference are stored in your user-scoped workspace. Research sources are public webpages; saved profiles should be verified before outreach.</p><p>Matchwork does not send emails or contact prospects automatically.</p></div><div className="settings-actions"><Button variant="secondary" onClick={()=>notify("Privacy settings are currently limited to your consent at sign-up.")}>Review consent information</Button><Button variant="secondary" onClick={signOut}>Sign out</Button></div></section>
+          </>}
           {screen === "Event brief" && <>
             <div className="page-heading"><div><p className="eyebrow">MATCHING CONTEXT</p><h1>Shape your brief.</h1><p className="subheading">Give the matching engine the context behind your event and the relationships you want to build.</p></div><span className="saved-indicator">● Changes update your shortlist</span></div>
             <div className="brief-layout"><section className="panel-card brief-form"><div className="form-section-title"><span>01</span><div><h3>Event fundamentals</h3><p>Set the scene for potential partners.</p></div></div><FormField label="Event name"><input value={brief.name} onChange={e=>update("name",e.target.value)}/></FormField><FormField label="What is the event about?"><textarea rows={3} value={brief.description} onChange={e=>update("description",e.target.value)}/></FormField><div className="form-two"><FormField label="Sector / themes"><input value={brief.sector} onChange={e=>update("sector",e.target.value)}/></FormField><FormField label="Audience"><input value={brief.audience} onChange={e=>update("audience",e.target.value)}/></FormField></div><FormField label="Location"><input value={brief.location} onChange={e=>update("location",e.target.value)}/></FormField><div className="form-section-title second"><span>02</span><div><h3>Partnership goals</h3><p>Tell us what a valuable collaboration looks like.</p></div></div><FormField label="Partner type"><select value={brief.partnerType} onChange={e=>update("partnerType",e.target.value)}><option value="sponsorship">Sponsor</option><option value="mentors">Mentor</option><option value="judges">Judge</option><option value="speakers">Speaker</option><option value="partners">Strategic partner</option><option value="any">Any partner</option></select></FormField><FormField label="What would make this partnership valuable?"><textarea rows={4} value={brief.goals} onChange={e=>update("goals",e.target.value)}/></FormField><div className="form-actions"><span>✓ Your changes are reflected in the demo shortlist.</span><Button onClick={()=>{const q=[brief.name,brief.description,brief.sector,brief.audience,brief.location,brief.partnerType==="any"?"":brief.partnerType,brief.goals].filter(Boolean).join(". ");setResearchQuery(q);runResearch(q);}}>Discover suggestions ↗</Button></div></section><aside className="brief-aside"><span className="insight-icon">✳</span><h3>Better context. Better connections.</h3><p>Strong briefs explain not only what you need, but why the right organisation would care.</p><div className="brief-tip"><strong>Try being specific</strong><p>Instead of “looking for sponsors”, explain your audience, reach, themes and what partners can contribute.</p></div><p className="insight-disclaimer">This prototype uses transparent keyword-based scoring. Your good-fit / not-a-fit feedback nudges local ranking, but is not model training.</p></aside></div>
