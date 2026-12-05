@@ -5,7 +5,8 @@ An event-partnership discovery MVP. Organisers describe an event and its needs; 
 ## Stack
 - Next.js App Router, React, TypeScript
 - Tailwind CSS
-- Supabase PostgreSQL (schema included; persistence not wired yet)
+- Supabase PostgreSQL schema (database integration not wired yet)
+- Browser localStorage for demo workspace persistence
 
 ## Run locally
 Requires Node.js 20.9+.
@@ -18,14 +19,21 @@ Open http://localhost:3000.
 ## Current MVP status
 - [x] Event brief form and partner-type selection
 - [x] Explainable heuristic ranking
-- [x] Save and fit-feedback interactions (client-side only)
+- [x] Save and fit-feedback interactions (browser-local)
+- [x] Discovery search, partner-role filters, saved-only view and sorting
+- [x] Editable outreach message drafts with copy-to-clipboard
+- [x] Partnership pipeline with CSV export
+- [x] Local persistence for event brief, shortlist, pipeline stages and feedback
 - [x] Initial Supabase schema
 - [ ] Supabase auth and persistence
 - [ ] Verified partner data ingestion
-- [ ] Persist feedback and partnership outcomes
+- [ ] Sync workspace, feedback and partnership outcomes to Supabase
 - [ ] Outreach and response tracking
 
 Included profiles are illustrative demo data, not real organisations. Scores are heuristic estimates, not a trained AI model. They do not establish availability or willingness to partner.
+
+## Current interaction limits
+The demo stores state in localStorage on the current browser/device. It is not multi-user or cloud-synchronised. Fit feedback applies a small local ranking adjustment; it is not model training. Outreach drafts are never sent automatically.
 
 ## Supabase
 Create a Supabase project and run supabase/schema.sql in its SQL Editor. Add the project URL and anon key to .env.local. Do not commit secrets. Enable and test row-level security before exposing database tables.
