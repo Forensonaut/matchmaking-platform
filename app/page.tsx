@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { rankPartners, type EventBrief } from "@/lib/matching";
 
 type Screen = "Overview" | "Discover" | "Organisations" | "Pipeline" | "Event brief";
@@ -39,9 +39,32 @@ export default function Home() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All partners");
   const [selected, setSelected] = useState<string | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+  const [sortBy, setSortBy] = useState("Best match");
+  const [typeFilter, setTypeFilter] = useState("Any role");
+  const [feedbackReasons, setFeedbackReasons] = useState<Record<string, "good_fit" | "not_fit">>({});
+  const [composerOrg, setComposerOrg] = useState<string | null>(null);
+  const [draftMessage, setDraftMessage] = useState("");
+  const [toast, setToast] = useState("");
+  const [showSavedOnly, setShowSavedOnly] = useState(false);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("matchwork-workspace-v1");
+      if (raw) { const data = JSON.parse(raw); if (data.brief) setBrief(data.brief); if (Array.isArray(data.saved)) setSaved(data.saved); if (data.stages) setStages(data.stages); if (data.feedback) setFeedbackReasons(data.feedback); }
+    } catch { /* Ignore malformed demo data. */ }
+    setHydrated(true);
+  }, []);
+  useEffect(() => { if (hydrated) localStorage.setItem("matchwork-workspace-v1", JSON.stringify({brief,saved,stages,feedback:feedbackReasons})); }, [hydrated,brief,saved,stages,feedbackReasons]);
+  function notify(message: string) { setToast(message); window.setTimeout(() => setToast(""), 2400); }
+  function draftIntro(id: string) {
+    const org = orgs.find(item => item.id === id); if (!org) return;
+    setComposerOrg(id);
+    setDraftMessage("Hi " + org.name + " team,\n\nI am reaching out on behalf of " + brief.name + ". We are bringing together " + brief.audience + " around " + brief.sector + " in " + brief.location + ".\n\nYour work in " + org.tags.slice(0,2).join(" and ") + " looks relevant. We would love to explore a potential " + brief.partnerType + " collaboration. Would you be open to a short conversation?\n\nBest,\nThe " + brief.name + " team");
+  }
+  async function copyDraft() { try { await navigator.clipboard.writeText(draftMessage); notify("Draft copied to clipboard"); } catch { notify("Clipboard unavailable — copy the text manually"); } }
   const matches = useMemo(() => rankPartners({ ...brief, partnerType: "any" }), [brief]);
   const rankedOrgs = orgs.map(o => ({ ...o, fit: matches.find(m => m.id === o.id)?.score ?? o.fit }));
-  const visibleOrgs = useMemo(() => rankedOrgs.filter(o => (filter === "All partners" || o.type === filter) && (o.name + o.description + o.tags.join(" ")).toLowerCase().includes(query.toLowerCase())), [filter, query, matches]);
+  const visibleOrgs = useMemo(() => { const list = rankedOrgs.filter(o => (filter === "All partners" || o.type === filter) && (typeFilter === "Any role" || o.support.toLowerCase().includes(typeFilter.toLowerCase())) && (!showSavedOnly || saved.includes(o.id)) && (o.name + o.description + o.tags.join(" ") + o.support).toLowerCase().includes(query.toLowerCase())); return list.sort((a,b) => sortBy === "Name" ? a.name.localeCompare(b.name) : sortBy === "Lowest match" ? a.fit-b.fit : b.fit-a.fit); }, [filter,typeFilter,query,matches,saved,showSavedOnly,sortBy]);
   const selectedOrg = rankedOrgs.find(o => o.id === selected);
   const pipeline = orgs.filter(o => stages[o.id]);
   const nav: { label: Screen; icon: string; hint?: string }[] = [
