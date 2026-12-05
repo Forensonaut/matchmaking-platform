@@ -120,7 +120,7 @@ export default function Home() {
       const allProfiles:any[] = [];
       const batches = Array.from({length:Math.ceil(researchResults.length/12)},(_,i)=>researchResults.slice(i*12,(i+1)*12));
       for (const batch of batches) {
-        const response = await fetch("/api/research/extract", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({sources:batch.map(item=>({url:item.url,title:item.title,score:item.score,matchedTerms:item.matchedTerms,excerpt:item.excerpt})), brief:researchQuery}) });
+        const response = await fetch("/api/research/extract", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({sources:batch.map(item=>({url:item.url,title:item.title,score:item.score,matchLevel:item.matchLevel,matchedTerms:item.matchedTerms,excerpt:item.excerpt})), brief:researchQuery}) });
         const raw = await response.text();
         let data: any = {};
         try { data = raw ? JSON.parse(raw) : {}; } catch { throw new Error("The extraction service returned an unreadable response."); }
