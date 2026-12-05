@@ -29,7 +29,7 @@ function scoreRelevance(text: string, brief: string) {
 export async function POST(request: NextRequest) {
   const key = process.env.TAVILY_API_KEY;
   if (!key) return NextResponse.json({error:"Tavily is not configured. Add TAVILY_API_KEY to .env.local."},{status:503});
-  let body: {urls?:string[];brief?:string};
+  let body: {sources?:{url:string;title?:string}[];brief?:string};
   try { body=await request.json(); } catch { return NextResponse.json({error:"Invalid extraction request."},{status:400}); }
   const urls=[...new Set((Array.isArray(body.urls)?body.urls:[]).filter((u):u is string=>typeof u==="string" && /^https?:\/\//i.test(u)))].slice(0,12);
   if (!urls.length) return NextResponse.json({error:"No valid source URLs were provided."},{status:400});
