@@ -52,8 +52,8 @@ export async function POST(request: NextRequest) {
       if(text.length<80) continue;
       const domain=hostOf(item.url);
       const name=entityName(domain.split(".")[0]||domain,domain);
-      const titleFromUrl=decodeURIComponent(new URL(item.url).pathname.split("/").filter(Boolean).pop()||domain).replace(/[-_]/g," ");
-      const displayName=entityName(titleFromUrl,domain);
+      const sourceTitle=sources.find(s=>s.url===item.url)?.title||domain;
+      const displayName=entityName(sourceTitle,domain);
       const kind=classify(text,displayName);
       const keyName=displayName.toLowerCase().replace(/[^a-z0-9]/g,"");
       const relevance=scoreRelevance(text,body.brief||"");
