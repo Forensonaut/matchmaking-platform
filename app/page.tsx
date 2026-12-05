@@ -228,14 +228,15 @@ export default function Home() {
   }
   async function buildEvidenceProfiles(sourceList:any[] = researchResults, briefText = researchQuery) {
     if (!sourceList.length) return;
+    const eligibleSources = planTier === "Premium" ? sourceList : sourceList.slice(0,10);
     setProfileLoading(true); setProfileError(""); setResearchProfiles([]);
     try {
       const allProfiles:any[] = [];
-      const batches = Array.from({length:Math.ceil(sourceList.length/12)},(_,i)=>sourceList.slice(i*12,(i+1)*12));
+      const batches = Array.from({length:Math.ceil(eligibleSources.length/12)},(_,i)=>eligibleSources.slice(i*12,(i+1)*12));
       const { data: { session } } = await supabase!.auth.getSession();
       if (!session?.access_token) throw new Error("Your session expired. Sign in again to extract research.");
       for (const batch of batches) {
-        const response = await fetch("/api/research/extract", { method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token}, body:JSON.stringify({sources:batch.map(item=>({url:item.url,title:item.title,score:item.score,matchLevel:item.matchLevel,matchedTerms:item.matchedTerms,excerpt:item.excerpt})), brief:briefText}) });
+        const response = await fetch("/api/research/extract", { method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token}, body:JSON.stringify({sources:batch.map(item=>({url:item.url,title:item.title,score:item.score,matchLevel:item.matchLevel,matchedTerms:item.matchedTerms,excerpt:item.excerpt})), brief:briefText, aiEnabled:planTier==="Premium"}) });
         const raw = await response.text();
         let data: any = {};
         try { data = raw ? JSON.parse(raw) : {}; } catch { throw new Error("The extraction service returned an unreadable response."); }
@@ -250,6 +251,7 @@ export default function Home() {
   function saveResearchProfile(profile:any) {
     const existing=[...orgs,...customOrgs].find(o=>o.name.toLowerCase()===String(profile.name).toLowerCase());
     if(existing){notify("This organisation or person is already in your directory");return;}
+    if(planTier==="Free" && customOrgs.length>=25){notify("Free plan limit: 25 saved prospects. Premium removes this demo limit.");go("Settings");return;}
     const id="research-"+String(profile.id).replace(/[^a-z0-9-]/gi,"").slice(0,60);
     const tags=Array.isArray(profile.expertise)?profile.expertise:[];
     const support=Array.isArray(profile.contributions)&&profile.contributions.length?profile.contributions.join(" · "):"Potential partnership";
@@ -308,6 +310,7 @@ export default function Home() {
     notify("Demo workspace reset");
   }
   function exportPipeline() {
+    if(planTier!=="Premium"){notify("CSV pipeline export is a Premium feature in this demo.");go("Settings");return;}
     const rows = [["Organisation","Category","Support","Pipeline stage","Estimated fit"], ...pipeline.map(o => [o.name,o.type,o.support,stages[o.id],String(rankedOrgs.find(x=>x.id===o.id)?.fit ?? o.fit)])];
     const csv = rows.map(row => row.map(value => '"' + value.replace(/"/g, '""') + '"').join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8;"}));
