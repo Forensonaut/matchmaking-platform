@@ -23,14 +23,16 @@ Open http://localhost:3000.
 - [x] Discovery search, partner-role filters, saved-only view and sorting
 - [x] Editable outreach message drafts with copy-to-clipboard
 - [x] Partnership pipeline with CSV export
-- [x] Local persistence for event brief, shortlist, pipeline stages and feedback
+- [x] Local persistence for event brief, shortlist, pipeline stages, feedback and user-added demo profiles
+- [x] Eleven fictional seeded organisation profiles across multiple categories
+- [x] Add-organisation modal, workspace activity popover and demo reset
 - [x] Initial Supabase schema
 - [ ] Supabase auth and persistence
 - [ ] Verified partner data ingestion
 - [ ] Sync workspace, feedback and partnership outcomes to Supabase
 - [ ] Outreach and response tracking
 
-Included profiles are illustrative demo data, not real organisations. Scores are heuristic estimates, not a trained AI model. They do not establish availability or willingness to partner.
+All eleven seeded profiles are fictional synthetic demo data, not real organisations. Users can add further local demo records from the directory. Scores are heuristic estimates, not a trained AI model. They do not establish availability or willingness to partner.
 
 ## Current interaction limits
 The demo stores state in localStorage on the current browser/device. It is not multi-user or cloud-synchronised. Fit feedback applies a small local ranking adjustment; it is not model training. Outreach drafts are never sent automatically.
