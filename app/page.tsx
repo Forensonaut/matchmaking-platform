@@ -224,7 +224,7 @@ export default function Home() {
     try {
       const { data: { session } } = await supabase!.auth.getSession();
       if (!session?.access_token) throw new Error("Your session expired. Sign in again to run research.");
-      const response = await fetch("/api/research", { method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token}, body:JSON.stringify({query:searchText,scope:"worldwide",roles:[brief.partnerType,brief.goals,brief.sector,brief.audience,brief.location].filter(Boolean),depth:"basic"}) });
+      const response = await fetch("/api/research", { method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token}, body:JSON.stringify({query:searchText,scope:"worldwide",roles:[brief.partnerType,brief.goals,brief.sector,brief.audience,brief.location].filter(Boolean),depth:"basic",planTier,researchUsage:{month,count:used}}) });
       const responseText = await response.text();
       let data: { error?: string; results?: any[]; searchedAt?: string; query?: string };
       try {
@@ -242,7 +242,8 @@ export default function Home() {
   }
   async function buildEvidenceProfiles(sourceList:any[] = researchResults, briefText = researchQuery) {
     if (!sourceList.length) return;
-    const eligibleSources = planTier === "Premium" ? sourceList : sourceList.slice(0,10);
+    const sourceLimit = planTier === "Premium" ? 24 : 10;
+    const eligibleSources = sourceList.slice(0,sourceLimit);
     setProfileLoading(true); setProfileError(""); setResearchProfiles([]);
     try {
       const allProfiles:any[] = [];
@@ -250,7 +251,7 @@ export default function Home() {
       const { data: { session } } = await supabase!.auth.getSession();
       if (!session?.access_token) throw new Error("Your session expired. Sign in again to extract research.");
       for (const batch of batches) {
-        const response = await fetch("/api/research/extract", { method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token}, body:JSON.stringify({sources:batch.map(item=>({url:item.url,title:item.title,score:item.score,matchLevel:item.matchLevel,matchedTerms:item.matchedTerms,excerpt:item.excerpt})), brief:briefText, aiEnabled:planTier==="Premium"}) });
+        const response = await fetch("/api/research/extract", { method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token}, body:JSON.stringify({sources:batch.map(item=>({url:item.url,title:item.title,score:item.score,matchLevel:item.matchLevel,matchedTerms:item.matchedTerms,excerpt:item.excerpt})), brief:briefText, aiEnabled:planTier==="Premium", planTier}) });
         const raw = await response.text();
         let data: any = {};
         try { data = raw ? JSON.parse(raw) : {}; } catch { throw new Error("The extraction service returned an unreadable response."); }
@@ -265,7 +266,7 @@ export default function Home() {
   function saveResearchProfile(profile:any) {
     const existing=[...orgs,...customOrgs].find(o=>o.name.toLowerCase()===String(profile.name).toLowerCase());
     if(existing){notify("This organisation or person is already in your directory");return;}
-    if(planTier==="Free" && customOrgs.length>=25){notify("Free plan limit: 25 saved prospects. Premium removes this demo limit.");go("Settings");return;}
+    if(planTier==="Free" && customOrgs.filter((o:any)=>String(o.id||"").startsWith("research-")).length>=25){notify("Free plan limit: 25 saved research prospects. Choose Premium for unlimited saved prospects.");go("Settings");return;}
     const id="research-"+String(profile.id).replace(/[^a-z0-9-]/gi,"").slice(0,60);
     const tags=Array.isArray(profile.expertise)?profile.expertise:[];
     const support=Array.isArray(profile.contributions)&&profile.contributions.length?profile.contributions.join(" · "):"Potential partnership";
@@ -290,7 +291,7 @@ export default function Home() {
     setDraftMessage(message);
     setComposerOrg("research-outreach");
   }
-const premiumInterestUrl = process.env.NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL;
+const premiumInterestUrl = process.env.NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL || "https://forms.gle/hVQ1kU5ZV84KAy8j7";
   function openPremiumInterest(startTrial = false) {
     if (startTrial) setTrialSelected(true);
     setPlanTier("Premium");
