@@ -70,7 +70,7 @@ The Research workspace runs live, on-demand web searches through Tavily. It does
 1. Create a Tavily API key at https://tavily.com/.
 2. Copy `.env.example` to `.env.local`.
 3. Set `TAVILY_API_KEY=your_key` in `.env.local`. Keep this key server-side; never use a `NEXT_PUBLIC_` prefix or commit the secret.
-4. Restart the Next.js development server and open the **Research** workspace.
+4. Optionally set `GEMINI_API_KEY=your_key` to enable concise AI-generated source overviews (Gemini 2.5 Flash). Keep it server-side and never commit it. Without this key, the app uses a short extractive fallback summary.\n5. Restart the Next.js development server and open the **Research** workspace.
 
 Each research request runs several complementary Tavily searches, de-duplicates source URLs, and returns source links, excerpts, relevance scores and available publication dates. Open original sources to verify identities, roles and contact routes. The current version can extract source-derived research cards and detect public contact details in extracted text, but it does not establish identity or verify contacts. Outreach remains an editable draft and is never sent automatically.
 
@@ -120,3 +120,7 @@ The application now requires Supabase authentication before opening the workspac
 The client uses the Supabase anon key with RLS. No service-role key is required or exposed. Research API routes also validate the signed-in user's Supabase access token before using the server-side Tavily key. This is an authentication gate, not a complete quota/rate-limit system; add per-user usage limits before opening registration publicly.
 
 The current cloud workspace is one JSONB document per user. This is a pragmatic persistence milestone, not yet a fully normalised multi-tenant partnership CRM. It gives cross-device persistence and isolation. A later migration can split organisations, people, evidence, outreach and pipeline events into relational tables and add team/workspace membership with explicit sharing permissions. Users do not automatically see one another's private prospects.
+
+
+### AI-generated source overviews
+When `GEMINI_API_KEY` is configured, the extraction endpoint sends a limited excerpt of each extracted webpage to Gemini 2.5 Flash and requests a factual two-sentence overview tailored to the event brief. The prompt explicitly excludes navigation, boilerplate and unsupported claims. The original source links and evidence snippets remain available for verification; the AI overview is a convenience summary, not an independent source or verification. If the key is absent, the endpoint falls back to a short extractive summary. Gemini API quota and availability apply.
