@@ -7,31 +7,10 @@ import { rankPartners, type EventBrief } from "@/lib/matching";
 type Screen = "Overview" | "Research" | "Discover" | "Organisations" | "Pipeline" | "Event brief";
 type Stage = "Shortlisted" | "Contacted" | "In conversation" | "Confirmed";
 
-const initial: EventBrief = {
-  name: "Manchester Tech & Innovation Summit",
-  description: "A student-led event bringing together people building software, AI and technology ventures.",
-  sector: "Technology, AI and entrepreneurship",
-  audience: "University students, developers and startup founders",
-  location: "Manchester, UK",
-  partnerType: "sponsorship",
-  goals: "Find sponsors who can support the event financially and contribute useful expertise."
-};
+const initial: EventBrief = { name: "", description: "", sector: "", audience: "", location: "", partnerType: "any", goals: "" };
 
-const orgs = [
-  { id: "northstar", name: "Northstar Cloud", type: "Technology", initials: "N", color: "mint", description: "Cloud infrastructure and developer tools for the next generation of builders.", tags: ["Cloud", "Developer communities", "Education"], location: "United Kingdom", fit: 94, status: "High alignment", support: "Sponsorship · Mentors", evidence: "Illustrative profile · not verified" },
-  { id: "greengrid", name: "GreenGrid Energy", type: "Sustainability", initials: "G", color: "lime", description: "Clean energy organisation interested in climate innovation and sustainability.", tags: ["Climate tech", "Energy", "Innovation"], location: "Manchester, UK", fit: 82, status: "Good alignment", support: "Sponsorship · Judges", evidence: "Illustrative profile · not verified" },
-  { id: "founders", name: "Founders Network", type: "Entrepreneurship", initials: "F", color: "peach", description: "A community of founders and operators supporting student entrepreneurs.", tags: ["Startups", "Venture", "Mentorship"], location: "United Kingdom", fit: 79, status: "Good alignment", support: "Mentors · Speakers", evidence: "Illustrative profile · not verified" },
-  { id: "data", name: "Data Science Collective", type: "Research & AI", initials: "D", color: "lavender", description: "Practitioners and researchers in data science, machine learning and responsible AI.", tags: ["AI", "Research", "Data science"], location: "Manchester, UK", fit: 76, status: "Potential fit", support: "Speakers · Judges", evidence: "Illustrative profile · not verified" },
-  { id: "civic", name: "Civic Futures", type: "Public impact", initials: "C", color: "blue", description: "Public-interest innovation group working on digital inclusion and civic technology.", tags: ["Civic tech", "Digital inclusion", "Impact"], location: "United Kingdom", fit: 68, status: "Potential fit", support: "Judges · Strategic partners", evidence: "Illustrative profile · not verified" },
-  { id: "orbit", name: "Orbit Foundry", type: "Technology", initials: "O", color: "lavender", description: "A fictional developer platform helping early-stage teams build and deploy software.", tags: ["Developer tools", "Cloud", "Startups"], location: "Manchester, UK", fit: 88, status: "High alignment", support: "Sponsorship · Mentors · Speakers", evidence: "Synthetic demo organisation · not verified" },
-  { id: "brightpath", name: "BrightPath Ventures", type: "Entrepreneurship", initials: "B", color: "peach", description: "A fictional early-stage investment network supporting student founders and new ventures.", tags: ["Venture capital", "Founders", "Entrepreneurship"], location: "United Kingdom", fit: 85, status: "High alignment", support: "Mentors · Judges · Sponsorship", evidence: "Synthetic demo organisation · not verified" },
-  { id: "northern", name: "Northern Makers Guild", type: "Community", initials: "N", color: "lime", description: "A fictional community of product builders, designers and engineering practitioners.", tags: ["Product design", "Engineering", "Community"], location: "Manchester, UK", fit: 81, status: "Good alignment", support: "Speakers · Mentors · Judges", evidence: "Synthetic demo organisation · not verified" },
-  { id: "responsible", name: "Responsible Systems Lab", type: "Research & AI", initials: "R", color: "mint", description: "A fictional research collective exploring trustworthy AI, privacy and secure systems.", tags: ["Responsible AI", "Cybersecurity", "Research"], location: "United Kingdom", fit: 84, status: "Good alignment", support: "Speakers · Judges · Mentors", evidence: "Synthetic demo organisation · not verified" },
-  { id: "impact", name: "Impact Works", type: "Public impact", initials: "I", color: "blue", description: "A fictional social innovation studio partnering with universities on measurable community projects.", tags: ["Social impact", "Universities", "Innovation"], location: "North West, UK", fit: 73, status: "Potential fit", support: "Strategic partners · Judges", evidence: "Synthetic demo organisation · not verified" },
-  { id: "pixel", name: "Pixel & Process", type: "Creative", initials: "P", color: "peach", description: "A fictional digital studio offering product storytelling, design and creative workshops.", tags: ["Design", "Product", "Creative technology"], location: "Manchester, UK", fit: 71, status: "Potential fit", support: "Speakers · Workshops · In-kind support", evidence: "Synthetic demo organisation · not verified" }
-];
-
-const initialStages: Record<string, Stage> = { northstar: "In conversation", greengrid: "Contacted", founders: "Shortlisted", orbit: "Shortlisted", brightpath: "Contacted", northern: "Confirmed", responsible: "In conversation", impact: "Shortlisted", pixel: "Contacted" };
+const orgs: any[] = [];
+const initialStages: Record<string, Stage> = {};
 
 function Mark({ children }: { children: React.ReactNode }) { return <span className="brand-mark">{children}</span>; }
 function Avatar({ org, small = false }: { org: typeof orgs[number]; small?: boolean }) { return <span className={`org-avatar ${org.color} ${small ? "small" : ""}`}>{org.initials}</span>; }
@@ -84,9 +63,9 @@ export default function Home() {
   const [authError, setAuthError] = useState("");
   const [screen, setScreen] = useState<Screen>("Overview");
   const [brief, setBrief] = useState<EventBrief>(initial);
-  const [saved, setSaved] = useState<string[]>(["northstar", "greengrid", "founders", "orbit", "brightpath", "responsible"]);
+  const [saved, setSaved] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<Record<string, string>>({});
-  const [stages, setStages] = useState<Record<string, Stage>>(initialStages);
+  const [stages, setStages] = useState<Record<string, Stage>>({});
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All partners");
   const [selected, setSelected] = useState<string | null>(null);
@@ -276,13 +255,13 @@ export default function Home() {
   function draftResearchOutreach(profile:any) {
     const email=(profile.contacts||[]).find((c:string)=>c.includes("@"))||"";
     const contactPage=(profile.contacts||[]).find((c:string)=>c.startsWith("http"))||profile.sources?.[0]?.url||"";
-    const to=email||("Use the organisation's public contact page: "+contactPage);
+    const to=email||contactPage||"No public email found — use the source website contact page.";
     const role=brief.partnerType==="sponsorship"?"sponsorship":brief.partnerType;
-    const evidence=profile.evidence?.[0]?.text||profile.overview||"your work and expertise";
+    const evidence=profile.overview||"your publicly described work";
     const purpose="Explore whether "+profile.name+" would consider contributing as a "+role+" partner to "+brief.name+".";
     const context="The event brings together "+brief.audience+" around "+brief.sector+" in "+brief.location+". Matchwork found this prospect through: "+(profile.relevance||"a live research search")+". Source context: "+evidence;
     const subject="Potential "+role+" collaboration with "+brief.name;
-    const message="Hello "+profile.name+" team,\n\nI am reaching out on behalf of "+brief.name+". We are bringing together "+brief.audience+" around "+brief.sector+" in "+brief.location+".\n\nI came across your work and thought there may be a relevant connection. In particular, "+evidence+"\n\nWould you be open to a short conversation about whether "+profile.name+" might be interested in supporting the event through "+role+"? We would be happy to share the event brief and discuss what a useful collaboration could look like.\n\nBest regards,\nThe "+brief.name+" team";
+    const message="Hello "+profile.name+" team,\n\nI am reaching out on behalf of "+(brief.name||"our event team")+". We are bringing together "+(brief.audience||"an interested professional audience")+" around "+(brief.sector||brief.description)+" in "+(brief.location||"our event location")+".\n\nI came across your publicly available information and thought there may be a relevant connection. "+evidence+"\n\nWould you be open to a short conversation about a potential "+role+" collaboration? We would be happy to share more about the event and discuss whether there is a fit.\n\nBest regards,\n"+(brief.name||"The event team")+" team";
     setResearchDraftMeta({to,subject,purpose,context,profileName:profile.name});
     setDraftMessage(message);
     setComposerOrg("research-outreach");
