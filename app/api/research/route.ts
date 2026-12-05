@@ -249,7 +249,8 @@ export async function POST(request: NextRequest) {
     }, { status: 429 });
   }
 
-  const key = process.env.open_router_key?.trim();
+  // Accept the documented variable plus common Vercel naming conventions.
+  const key = (process.env.open_router_key || process.env.OPENROUTER_API_KEY || process.env.OPEN_ROUTER_KEY || "").trim();
   if (!key) {
     return NextResponse.json({
       error: "OpenRouter is not configured. Add open_router_key to .env.local and your deployment environment."
@@ -341,7 +342,7 @@ Treat an explicitly stated must-have as mandatory; treat other details as prefer
         console.error("[partnership-research] OpenRouter HTTP error", response.status, detail);
       }
       const message = response.status === 401
-        ? "OpenRouter rejected open_router_key. Check that the key is valid."
+        ? "OpenRouter rejected the API key supplied by Vercel. In Project Settings → Environment Variables, check that open_router_key (or OPENROUTER_API_KEY / OPEN_ROUTER_KEY) contains the complete active OpenRouter key with no quotes or extra spaces, is enabled for Production, and then redeploy."
         : response.status === 402
           ? "OpenRouter credits are insufficient for this search."
           : response.status === 429
