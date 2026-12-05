@@ -65,6 +65,9 @@ export default function Home() {
   const [researchError, setResearchError] = useState("");
   const [researchMeta, setResearchMeta] = useState<{searchedAt:string;query:string}|null>(null);
   const [researchProfile, setResearchProfile] = useState<any|null>(null);
+  const [researchProfiles, setResearchProfiles] = useState<any[]>([]);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState("");
   const [newOrg, setNewOrg] = useState({name:"",type:"Technology",description:"",location:"Manchester, UK",support:"Sponsorship · Mentors",tags:"Technology, Community"});
   useEffect(() => {
     try {
@@ -108,6 +111,20 @@ export default function Home() {
       if (!data.results?.length) setResearchError("No results were returned. Try a broader or more specific query.");
     } catch (error) { setResearchError(error instanceof Error ? error.message : "Research request failed."); }
     finally { setResearchLoading(false); }
+  }
+  async function buildEvidenceProfiles() {
+    if (!researchResults.length) return;
+    setProfileLoading(true); setProfileError(""); setResearchProfiles([]);
+    try {
+      const response = await fetch("/api/research/extract", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({urls:researchResults.slice(0,12).map(item=>item.url), brief:researchQuery}) });
+      const raw = await response.text();
+      let data: any = {};
+      try { data = raw ? JSON.parse(raw) : {}; } catch { throw new Error("The extraction service returned an unreadable response."); }
+      if (!response.ok) throw new Error(data.error || "Could not extract source pages.");
+      setResearchProfiles(data.profiles || []);
+      if (!data.profiles?.length) setProfileError("No usable webpage content was extracted. Open the original sources or try another search.");
+    } catch(error) { setProfileError(error instanceof Error ? error.message : "Profile extraction failed."); }
+    finally { setProfileLoading(false); }
   }
   function update(key: keyof EventBrief, value: string) { setBrief(current => ({ ...current, [key]: value })); }
   function save(id: string) { setSaved(current => current.includes(id) ? current.filter(x => x !== id) : [...current, id]); }
@@ -190,6 +207,9 @@ export default function Home() {
             {researchError && <div className="research-error" role="alert">{researchError}</div>}
             {researchLoading && <div className="research-loading"><span className="research-spinner"/> Searching the worldwide public web across multiple research angles…</div>}
             {researchMeta && !researchLoading && <div className="research-results-heading"><div><p className="eyebrow">LIVE SEARCH OUTPUT</p><h2>Sources found</h2><p>{researchResults.length} unique source pages · {new Date(researchMeta.searchedAt).toLocaleString()}</p></div><span className="research-results-scope">🌐 Worldwide · Live results</span></div>}
+            {researchResults.length>0 && <div className="research-profile-action"><div><strong>Turn sources into evidence-backed profiles</strong><span>Extract page content, identify entities, merge duplicate names and surface public contact routes.</span></div><button onClick={buildEvidenceProfiles} disabled={profileLoading}>{profileLoading?"Extracting webpages…":"Build research profiles"}</button></div>}
+            {profileError && <div className="research-error">{profileError}</div>}
+            {researchProfiles.length>0 && <><div className="research-results-heading"><div><p className="eyebrow">EXTRACTED INTELLIGENCE</p><h2>{researchProfiles.length} profiles assembled</h2><p>Profiles are grouped by matching entity names and each claim links to its source.</p></div></div><div className="research-results-grid">{researchProfiles.map((profile:any)=><article className="research-result-card" key={profile.id}><div className="research-result-top"><span className="research-domain">{profile.kind} · {profile.domain}</span><span className="research-score">{profile.confidence} confidence</span></div><h3>{profile.name}</h3><p className="research-excerpt">{profile.summary}</p><div className="research-profile-fields"><strong>Why it may fit</strong><p>{profile.relevance}</p><strong>Expertise signals</strong><p>{profile.expertise.join(" · ") || "Not clearly established in extracted text"}</p><strong>Public contact routes</strong><p>{profile.contacts.length?profile.contacts.join(" · "):"No public professional contact route found"}</p><strong>Evidence</strong>{profile.sources.map((source:any)=><a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.title} ↗</a>)}</div></article>)}</div></>}
             {researchResults.length>0 && <div className="research-results-grid">{researchResults.map((item,i)=><article className="research-result-card" key={item.url}>
               <div className="research-result-top"><span className="research-domain">{item.domain}</span>{item.score!==null&&<span className="research-score">{Math.round(item.score*100)} relevance</span>}</div>
               <h3>{item.title}</h3><p className="research-excerpt">{item.excerpt}</p>
