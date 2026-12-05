@@ -61,7 +61,7 @@ export default function Home() {
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
   const [syncError, setSyncError] = useState("");
   const [authError, setAuthError] = useState("");
-  const [screen, setScreen] = useState<Screen>("Overview");
+  const [screen, setScreen] = useState<Screen>("Discover");
   const [brief, setBrief] = useState<EventBrief>(initial);
   const [saved, setSaved] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<Record<string, string>>({});
