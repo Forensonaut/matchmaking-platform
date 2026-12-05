@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { rankPartners, type EventBrief } from "@/lib/matching";
 
-type Screen = "Overview" | "Discover" | "Organisations" | "Pipeline" | "Event brief";
+type Screen = "Overview" | "Research" | "Discover" | "Organisations" | "Pipeline" | "Event brief";
 type Stage = "Shortlisted" | "Contacted" | "In conversation" | "Confirmed";
 
 const initial: EventBrief = {
@@ -59,6 +59,12 @@ export default function Home() {
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [contactNotes, setContactNotes] = useState<Record<string,string>>({});
   const [showNotifications, setShowNotifications] = useState(false);
+  const [researchQuery, setResearchQuery] = useState("");
+  const [researchResults, setResearchResults] = useState<any[]>([]);
+  const [researchLoading, setResearchLoading] = useState(false);
+  const [researchError, setResearchError] = useState("");
+  const [researchMeta, setResearchMeta] = useState<{searchedAt:string;query:string}|null>(null);
+  const [researchProfile, setResearchProfile] = useState<any|null>(null);
   const [newOrg, setNewOrg] = useState({name:"",type:"Technology",description:"",location:"Manchester, UK",support:"Sponsorship · Mentors",tags:"Technology, Community"});
   useEffect(() => {
     try {
@@ -81,8 +87,20 @@ export default function Home() {
   const selectedOrg = rankedOrgs.find(o => o.id === selected);
   const pipeline = [...orgs, ...customOrgs].filter(o => stages[o.id]);
   const nav: { label: Screen; icon: string; hint?: string }[] = [
-    { label: "Overview", icon: "◫" }, { label: "Discover", icon: "⌕", hint: String(rankedOrgs.length) }, { label: "Organisations", icon: "▦" }, { label: "Pipeline", icon: "⇢", hint: String(pipeline.length) }, { label: "Event brief", icon: "▤" }
+    { label: "Overview", icon: "◫" }, { label: "Research", icon: "⌕", hint: "LIVE" }, { label: "Discover", icon: "⌕", hint: String(rankedOrgs.length) }, { label: "Organisations", icon: "▦" }, { label: "Pipeline", icon: "⇢", hint: String(pipeline.length) }, { label: "Event brief", icon: "▤" }
   ];
+  async function runResearch() {
+    if (!researchQuery.trim()) { setResearchError("Describe the people, organisations or expertise you want to find."); return; }
+    setResearchLoading(true); setResearchError(""); setResearchResults([]); setResearchProfile(null);
+    try {
+      const response = await fetch("/api/research", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({query:researchQuery,location:brief.location,roles:[brief.partnerType,brief.goals],depth:"basic"}) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Research request failed.");
+      setResearchResults(data.results || []); setResearchMeta({searchedAt:data.searchedAt,query:data.query});
+      if (!data.results?.length) setResearchError("No results were returned. Try a broader or more specific query.");
+    } catch (error) { setResearchError(error instanceof Error ? error.message : "Research request failed."); }
+    finally { setResearchLoading(false); }
+  }
   function update(key: keyof EventBrief, value: string) { setBrief(current => ({ ...current, [key]: value })); }
   function save(id: string) { setSaved(current => current.includes(id) ? current.filter(x => x !== id) : [...current, id]); }
   function go(next: Screen) { setScreen(next); setSelected(null); }
@@ -150,6 +168,19 @@ export default function Home() {
             <div className="demo-controls"><span>DEMO DATASET · {rankedOrgs.length} SAMPLE ORGANISATIONS</span><button onClick={resetDemo}>↺ Reset demo workspace</button></div><p className="demo-note"><span>ⓘ</span> Preview workspace with synthetic organisations and sample activity. No real partnerships or commitments are represented.</p>
           </>}
 
+          {screen === "Research" && <>
+            <div className="page-heading"><div><p className="eyebrow">ON-DEMAND WEB INTELLIGENCE</p><h1>Research partners.</h1><p className="subheading">Search the live web for people, organisations, researchers, events and public professional contact routes.</p></div><span className="saved-indicator">✳ Tavily live search</span></div>
+            <section className="panel-card research-search-panel">
+              <label className="form-field"><span>What are you looking for?</span><textarea rows={4} value={researchQuery} onChange={e=>setResearchQuery(e.target.value)} placeholder="e.g. Manchester-based AI researchers and cybersecurity professionals who have judged university hackathons, plus technology companies that sponsor student events." /></label>
+              <div className="research-search-footer"><span>Location context: {brief.location} · Event: {brief.name}</span><Button onClick={runResearch}>{researchLoading ? "Searching the web…" : "⌕ Research the web"}</Button></div>
+              <p className="research-disclaimer">Each search runs live against Tavily. Results are not saved to a central database. Review sources before relying on claims or contacting anyone.</p>
+            </section>
+            {researchError && <div className="research-error" role="alert">{researchError}</div>}
+            {researchLoading && <div className="research-loading"><span className="research-spinner"/> Searching multiple angles across the public web. This can take a little while…</div>}
+            {researchMeta && !researchLoading && <div className="research-results-heading"><div><h2>Research results</h2><p>{researchResults.length} unique source pages · searched {new Date(researchMeta.searchedAt).toLocaleString()}</p></div><span>Live results · not a permanent directory</span></div>}
+            {researchResults.length>0 && <div className="research-results-grid">{researchResults.map((item,i)=><article className="research-result-card" key={item.url}><div className="research-result-top"><span>{item.domain}</span><span>{item.score===null?"":Math.round(item.score*100)+" relevance"}</span></div><h3><a href={item.url} target="_blank" rel="noreferrer">{item.title} ↗</a></h3><p>{item.excerpt}</p><div className="research-result-bottom"><span>{item.publishedDate ? "Published "+item.publishedDate : "Publication date unavailable"}</span><button onClick={()=>setResearchProfile(item)}>View source details</button></div></article>)}</div>}
+            {researchProfile && <div className="modal-backdrop" onClick={()=>setResearchProfile(null)}><section className="composer-modal research-source-modal" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setResearchProfile(null)}>×</button><p className="eyebrow">SOURCE RECORD</p><h2>{researchProfile.title}</h2><p>{researchProfile.excerpt}</p><div className="evidence-box">Source: {researchProfile.domain}<br/>Relevance score: {researchProfile.score===null?"Not supplied":Math.round(researchProfile.score*100)+"%" }<br/>Publication date: {researchProfile.publishedDate || "Not supplied"}</div><p className="research-disclaimer">This is a source result, not a verified person or organisation profile. Open the source and corroborate identity, current role and contact information.</p><Button onClick={()=>window.open(researchProfile.url,"_blank","noopener,noreferrer")}>Open original source ↗</Button></section></div>}
+          </>}
           {screen === "Discover" && <>
             <div className="page-heading"><div><p className="eyebrow">FIND YOUR NEXT CONNECTION</p><h1>Discover partners.</h1><p className="subheading">A considered shortlist, not another endless directory.</p></div><Button onClick={() => go("Event brief")}>Edit matching criteria ↗</Button></div>
             <div className="discover-toolbar"><div className="search-box"><span>⌕</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search organisations, sectors, expertise..." /></div><select value={filter} onChange={e => setFilter(e.target.value)}><option>All partners</option>{Array.from(new Set([...orgs, ...customOrgs].map(o=>o.type))).map(t=><option key={t}>{t}</option>)}</select><select value={typeFilter} onChange={e=>setTypeFilter(e.target.value)}><option>Any role</option><option value="Sponsorship">Sponsorship</option><option value="Mentors">Mentors</option><option value="Judges">Judges</option><option value="Speakers">Speakers</option></select><select value={sortBy} onChange={e=>setSortBy(e.target.value)}><option>Best match</option><option>Name</option><option>Lowest match</option></select><button className={showSavedOnly?"filter-toggle active":"filter-toggle"} onClick={()=>setShowSavedOnly(v=>!v)}>♡ Saved only</button><span className="result-count">{visibleOrgs.length} organisations</span></div>
