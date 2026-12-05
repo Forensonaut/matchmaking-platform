@@ -1,0 +1,1116 @@
+{
+  "dataset_version": "0.1",
+  "collected_on": "2026-12-05",
+  "scope": "Greater Manchester university, research, startup and student-event ecosystem",
+  "policy": {
+    "synthetic_records": false,
+    "contact_rule": "Store only publicly published professional contact routes. Do not infer email addresses or collect private/personal contact details.",
+    "evidence_rule": "Every factual claim must link to at least one source record. Event participation is not evidence of current availability or willingness to partner.",
+    "confidence": "high means an official primary source directly supports the claim; medium means a credible event/community listing or secondary public source supports it; low means unverified lead."
+  },
+  "sources": [
+    {
+      "id": "s_uom_mec_events",
+      "url": "https://www.entrepreneurship.manchester.ac.uk/events/",
+      "publisher": "Masood Entrepreneurship Centre, University of Manchester",
+      "type": "official_university",
+      "accessed_on": "2026-12-05",
+      "supports": [
+        "Masood Entrepreneurship Centre",
+        "entrepreneurship events",
+        "competitions and funding guide"
+      ]
+    },
+    {
+      "id": "s_uom_cs_centres",
+      "url": "https://www.cs.manchester.ac.uk/research/centres-and-institutes/",
+      "publisher": "Department of Computer Science, University of Manchester",
+      "type": "official_university",
+      "accessed_on": "2026-12-05",
+      "supports": [
+        "Institute for Data Science and AI",
+        "Centre for Digital Trust and Society",
+        "Centre for Robotics and AI",
+        "Arm Centre of Excellence",
+        "National Centre for Text Mining"
+      ]
+    },
+    {
+      "id": "s_uom_platforms",
+      "url": "https://www.manchester.ac.uk/research/structure/platforms/",
+      "publisher": "University of Manchester",
+      "type": "official_university",
+      "accessed_on": "2026-12-05",
+      "supports": [
+        "Digital Futures",
+        "research platform and collaboration remit"
+      ]
+    },
+    {
+      "id": "s_uom_partnerships",
+      "url": "https://www.manchester.ac.uk/research/strategy/partnerships/",
+      "publisher": "University of Manchester",
+      "type": "official_university",
+      "accessed_on": "2026-12-05",
+      "supports": [
+        "University business, public-sector and charity research partnerships"
+      ]
+    },
+    {
+      "id": "s_uom_innovation_ecosystem",
+      "url": "https://www.scieng.manchester.ac.uk/innovation-academy/welcome/ecosystem",
+      "publisher": "University of Manchester Innovation Academy",
+      "type": "official_university",
+      "accessed_on": "2026-12-05",
+      "supports": [
+        "University of Manchester Innovation Factory",
+        "Masood Entrepreneurship Centre",
+        "Business Engagement and Knowledge Exchange Team"
+      ]
+    },
+    {
+      "id": "s_uom_climate_hackathon",
+      "url": "https://www.manchester.ac.uk/about/news/manchester-students-unite-to-tackle-climate-solutions/",
+      "publisher": "University of Manchester News",
+      "type": "official_event_report",
+      "published_on": "2025-11-24",
+      "accessed_on": "2026-12-05",
+      "supports": [
+        "Greater Manchester Student Hackathon: Innovating for a Greener Future",
+        "Masood Entrepreneurship Centre",
+        "Greater Manchester Combined Authority",
+        "Sustainable Ventures",
+        "Generator MCR",
+        "Manchester Metropolitan University",
+        "Dan Griffiths",
+        "Niamh Donovan",
+        "Josh Gamlin"
+      ]
+    },
+    {
+      "id": "s_climate_hackathon_luma",
+      "url": "https://luma.com/0t6t110f",
+      "publisher": "Luma event listing",
+      "type": "event_listing",
+      "accessed_on": "2026-12-05",
+      "supports": [
+        "Greater Manchester Student Hackathon judges",
+        "Philip Dovgopol",
+        "Niamh Donovan",
+        "Dan Griffiths",
+        "event venue Generator Royal Mills"
+      ]
+    },
+    {
+      "id": "s_guh_2026",
+      "url": "https://greatunihack.com/",
+      "publisher": "GreatUniHack",
+      "type": "official_event_site",
+      "accessed_on": "2026-12-05",
+      "supports": [
+        "GreatUniHack 2026",
+        "GitHub",
+        "Lovable",
+        "University of Manchester venue",
+        "sponsor enquiry route",
+        "organising team"
+      ]
+    },
+    {
+      "id": "s_guh_linkedin",
+      "url": "https://uk.linkedin.com/in/charlie-ashmore-00259843b",
+      "publisher": "Public LinkedIn search result quoting GreatUniHack 2026 post",
+      "type": "public_social_post_secondary",
+      "accessed_on": "2026-12-05",
+      "supports": [
+        "NatWest Group",
+        "Reply",
+        "Tether.io",
+        "BNY",
+        "Neptune North",
+        "Qube Research & Technologies",
+        "TPP",
+        "Masood Entrepreneurship Centre",
+        "ElevenLabs",
+        "Anthropic",
+        "n8n",
+        "Lovable",
+        "Firecrawl",
+        "SSOJet",
+        "Accelerate ME",
+        "Yubico"
+      ]
+    },
+    {
+      "id": "s_gdg_greatunihack_2025",
+      "url": "https://gdg.community.dev/events/details/google-gdg-on-campus-the-university-of-manchester-manchester-united-kingdom-presents-greatunihack-x-gdg-challenge/",
+      "publisher": "Google Developer Groups event listing",
+      "type": "event_listing",
+      "accessed_on": "2026-12-05",
+      "supports": [
+        "GreatUniHack x GDG Challenge 2025",
+        "Hanzila Hussain",
+        "Liang Zhang",
+        "Arefin",
+        "organisers"
+      ]
+    },
+    {
+      "id": "s_hackabot_2025",
+      "url": "https://uk.linkedin.com/in/uom-robotics-society-6242a929a",
+      "publisher": "Public LinkedIn result for UoM Robotics Society",
+      "type": "public_social_post_secondary",
+      "accessed_on": "2026-12-05",
+      "supports": [
+        "Hack-A-Bot 2025",
+        "Sony",
+        "Icenine",
+        "Amentum",
+        "Cradle",
+        "EEESoc",
+        "Red Bull",
+        "Domino's"
+      ]
+    },
+    {
+      "id": "s_uom_research_centres",
+      "url": "https://www.bmh.manchester.ac.uk/research/institutes-centres/",
+      "publisher": "University of Manchester",
+      "type": "official_university",
+      "accessed_on": "2026-12-05",
+      "supports": [
+        "Henry Royce Institute",
+        "Manchester Environmental Research Institute",
+        "Manchester Institute of Biotechnology",
+        "Manchester Urban Institute"
+      ]
+    }
+  ],
+  "entities": [
+    {
+      "id": "org_mec",
+      "kind": "organisation",
+      "name": "Masood Entrepreneurship Centre (MEC)",
+      "category": "University entrepreneurship centre",
+      "description": "University of Manchester centre supporting entrepreneurship through programmes, events, competitions, funding opportunities and startup support.",
+      "sectors": [
+        "entrepreneurship",
+        "startups",
+        "innovation",
+        "student enterprise"
+      ],
+      "potential_roles": [
+        "event_partner",
+        "mentor_source",
+        "speaker_source",
+        "judge_source",
+        "ecosystem_connector"
+      ],
+      "location": "University of Manchester, Manchester, UK",
+      "contact_routes": [
+        {
+          "label": "Official events and contact route",
+          "url": "https://www.entrepreneurship.manchester.ac.uk/events/",
+          "type": "official_web"
+        }
+      ],
+      "source_ids": [
+        "s_uom_mec_events",
+        "s_uom_climate_hackathon",
+        "s_uom_innovation_ecosystem"
+      ],
+      "confidence": "high",
+      "verification_status": "source_verified",
+      "notes": "Strong ecosystem connector. No individual email inferred."
+    },
+    {
+      "id": "org_digital_futures",
+      "kind": "organisation",
+      "name": "Digital Futures",
+      "category": "Interdisciplinary research platform",
+      "description": "University-wide network connecting digital research across all three University of Manchester faculties; the platform reports a community of more than 1,700 researchers.",
+      "sectors": [
+        "digital",
+        "AI",
+        "data science",
+        "computer science",
+        "interdisciplinary research"
+      ],
+      "potential_roles": [
+        "speaker_source",
+        "judge_source",
+        "research_partner",
+        "mentor_source"
+      ],
+      "location": "University of Manchester, Manchester, UK",
+      "contact_routes": [
+        {
+          "label": "Official platform page",
+          "url": "https://www.manchester.ac.uk/research/structure/platforms/",
+          "type": "official_web"
+        }
+      ],
+      "source_ids": [
+        "s_uom_platforms"
+      ],
+      "confidence": "high",
+      "verification_status": "source_verified",
+      "notes": "The 1,700+ figure is the university's published platform description, not a count of individually indexed profiles."
+    },
+    {
+      "id": "org_idsai",
+      "kind": "organisation",
+      "name": "Institute for Data Science and Artificial Intelligence (IDSAI)",
+      "category": "Research institute",
+      "description": "University of Manchester institute acting as an access point to university expertise in data science and artificial intelligence.",
+      "sectors": [
+        "data science",
+        "AI",
+        "machine learning",
+        "research"
+      ],
+      "potential_roles": [
+        "speaker_source",
+        "judge_source",
+        "mentor_source",
+        "research_partner"
+      ],
+      "location": "University of Manchester, Manchester, UK",
+      "contact_routes": [
+        {
+          "label": "Computer Science research centres directory",
+          "url": "https://www.cs.manchester.ac.uk/research/centres-and-institutes/",
+          "type": "official_web"
+        }
+      ],
+      "source_ids": [
+        "s_uom_cs_centres"
+      ],
+      "confidence": "high",
+      "verification_status": "source_verified"
+    },
+    {
+      "id": "org_cdt",
+      "kind": "organisation",
+      "name": "Centre for Digital Trust and Society",
+      "category": "Research centre",
+      "description": "University of Manchester research centre focused on trust and security in the digital world.",
+      "sectors": [
+        "cybersecurity",
+        "privacy",
+        "digital trust",
+        "responsible technology"
+      ],
+      "potential_roles": [
+        "technical_speaker",
+        "judge_source",
+        "mentor_source",
+        "research_partner"
+      ],
+      "location": "University of Manchester, Manchester, UK",
+      "contact_routes": [
+        {
+          "label": "Computer Science research centres directory",
+          "url": "https://www.cs.manchester.ac.uk/research/centres-and-institutes/",
+          "type": "official_web"
+        }
+      ],
+      "source_ids": [
+        "s_uom_cs_centres"
+      ],
+      "confidence": "high",
+      "verification_status": "source_verified"
+    },
+    {
+      "id": "org_robotics_ai",
+      "kind": "organisation",
+      "name": "Centre for Robotics and AI",
+      "category": "Research centre",
+      "description": "Interdisciplinary University of Manchester centre bringing together research on AI approaches in robotics and autonomous systems.",
+      "sectors": [
+        "robotics",
+        "AI",
+        "autonomous systems",
+        "engineering"
+      ],
+      "potential_roles": [
+        "technical_speaker",
+        "judge_source",
+        "mentor_source"
+      ],
+      "location": "University of Manchester, Manchester, UK",
+      "contact_routes": [
+        {
+          "label": "Computer Science research centres directory",
+          "url": "https://www.cs.manchester.ac.uk/research/centres-and-institutes/",
+          "type": "official_web"
+        }
+      ],
+      "source_ids": [
+        "s_uom_cs_centres"
+      ],
+      "confidence": "high",
+      "verification_status": "source_verified"
+    },
+    {
+      "id": "org_innovation_factory",
+      "kind": "organisation",
+      "name": "University of Manchester Innovation Factory",
+      "category": "University commercialisation organisation",
+      "description": "Supports commercialisation of intellectual property developed at the University, including licensing and spin-out creation.",
+      "sectors": [
+        "commercialisation",
+        "spinouts",
+        "deep tech",
+        "innovation"
+      ],
+      "potential_roles": [
+        "startup_partner",
+        "speaker_source",
+        "mentor_source",
+        "sponsor_prospect"
+      ],
+      "location": "University of Manchester, Manchester, UK",
+      "contact_routes": [
+        {
+          "label": "University Innovation Academy ecosystem page",
+          "url": "https://www.scieng.manchester.ac.uk/innovation-academy/welcome/ecosystem",
+          "type": "official_web"
+        }
+      ],
+      "source_ids": [
+        "s_uom_innovation_ecosystem"
+      ],
+      "confidence": "high",
+      "verification_status": "source_verified"
+    },
+    {
+      "id": "org_gmca",
+      "kind": "organisation",
+      "name": "Greater Manchester Combined Authority (GMCA)",
+      "category": "Public-sector authority",
+      "description": "Regional public-sector body involved in Greater Manchester policy and programmes; its Head of Low Carbon participated as a judge in the 2025 student climate hackathon.",
+      "sectors": [
+        "public policy",
+        "climate",
+        "low carbon",
+        "digital inclusion",
+        "regional innovation"
+      ],
+      "potential_roles": [
+        "judge_source",
+        "challenge_partner",
+        "speaker_source",
+        "strategic_partner"
+      ],
+      "location": "Greater Manchester, UK",
+      "contact_routes": [
+        {
+          "label": "Official GMCA website",
+          "url": "https://www.greatermanchester-ca.gov.uk/",
+          "type": "official_web"
+        }
+      ],
+      "source_ids": [
+        "s_uom_climate_hackathon"
+      ],
+      "confidence": "high",
+      "verification_status": "source_verified"
+    },
+    {
+      "id": "org_sustainable_ventures",
+      "kind": "organisation",
+      "name": "Sustainable Ventures",
+      "category": "Climate-tech venture and innovation organisation",
+      "description": "Climate innovation organisation; its North ecosystem manager participated as a judge in the 2025 Greater Manchester Student Hackathon.",
+      "sectors": [
+        "climate tech",
+        "sustainability",
+        "entrepreneurship",
+        "investment"
+      ],
+      "potential_roles": [
+        "judge_source",
+        "mentor_source",
+        "speaker_source",
+        "startup_partner"
+      ],
+      "location": "Manchester / North of England presence; confirm current local contact",
+      "contact_routes": [
+        {
+          "label": "Official website",
+          "url": "https://www.sustainableventures.co.uk/",
+          "type": "official_web"
+        }
+      ],
+      "source_ids": [
+        "s_uom_climate_hackathon",
+        "s_climate_hackathon_luma"
+      ],
+      "confidence": "high",
+      "verification_status": "source_verified",
+      "notes": "Event report verifies event participation, not current Manchester office address or availability."
+    },
+    {
+      "id": "org_generator",
+      "kind": "organisation",
+      "name": "Generator MCR",
+      "category": "Startup and innovation community",
+      "description": "Manchester innovation and startup ecosystem organisation; a representative participated as a judge in the 2025 student climate hackathon.",
+      "sectors": [
+        "startups",
+        "innovation",
+        "entrepreneurship",
+        "community"
+      ],
+      "potential_roles": [
+        "judge_source",
+        "mentor_source",
+        "speaker_source",
+        "event_partner"
+      ],
+      "location": "Manchester, UK",
+      "contact_routes": [
+        {
+          "label": "Official website",
+          "url": "https://www.generator-mcr.com/",
+          "type": "official_web"
+        }
+      ],
+      "source_ids": [
+        "s_uom_climate_hackathon",
+        "s_climate_hackathon_luma"
+      ],
+      "confidence": "high",
+      "verification_status": "source_verified"
+    },
+    {
+      "id": "org_mmu",
+      "kind": "organisation",
+      "name": "Manchester Metropolitan University",
+      "category": "University",
+      "description": "University partner in the 2025 Greater Manchester Student Hackathon focused on climate solutions.",
+      "sectors": [
+        "higher education",
+        "research",
+        "sustainability",
+        "student enterprise"
+      ],
+      "potential_roles": [
+        "event_partner",
+        "speaker_source",
+        "judge_source",
+        "research_partner"
+      ],
+      "location": "Manchester, UK",
+      "contact_routes": [
+        {
+          "label": "Official university website",
+          "url": "https://www.mmu.ac.uk/",
+          "type": "official_web"
+        }
+      ],
+      "source_ids": [
+        "s_uom_climate_hackathon"
+      ],
+      "confidence": "high",
+      "verification_status": "source_verified"
+    },
+    {
+      "id": "org_github",
+      "kind": "organisation",
+      "name": "GitHub",
+      "category": "Developer platform company",
+      "description": "Listed as a GreatUniHack 2026 sponsor on the event's official website.",
+      "sectors": [
+        "developer tools",
+        "software",
+        "open source",
+        "AI"
+      ],
+      "potential_roles": [
+        "sponsor_prospect",
+        "workshop_partner",
+        "technical_speaker"
+      ],
+      "location": "Global; UK outreach route to verify",
+      "contact_routes": [
+        {
+          "label": "GreatUniHack sponsorship route",
+          "url": "https://greatunihack.com/",
+          "type": "event_sponsor_route"
+        }
+      ],
+      "source_ids": [
+        "s_guh_2026"
+      ],
+      "confidence": "high",
+      "verification_status": "source_verified",
+      "notes": "Past event sponsor is a lead, not evidence of future sponsorship intent."
+    },
+    {
+      "id": "org_lovable",
+      "kind": "organisation",
+      "name": "Lovable",
+      "category": "AI software development platform",
+      "description": "Listed as a GreatUniHack 2026 sponsor on the event's official website; also named in a public event-related sponsor thank-you post.",
+      "sectors": [
+        "AI",
+        "software development",
+        "developer tools",
+        "startups"
+      ],
+      "potential_roles": [
+        "sponsor_prospect",
+        "workshop_partner",
+        "technical_speaker"
+      ],
+      "location": "Global; UK outreach route to verify",
+      "contact_routes": [
+        {
+          "label": "GreatUniHack sponsorship route",
+          "url": "https://greatunihack.com/",
+          "type": "event_sponsor_route"
+        }
+      ],
+      "source_ids": [
+        "s_guh_2026",
+        "s_guh_linkedin"
+      ],
+      "confidence": "high",
+      "verification_status": "source_verified"
+    },
+    {
+      "id": "org_natwest",
+      "kind": "organisation",
+      "name": "NatWest Group",
+      "category": "Banking and business support",
+      "description": "Named as a supporting sponsor of GreatUniHack 2026 in a public event-related thank-you post.",
+      "sectors": [
+        "banking",
+        "business",
+        "entrepreneurship",
+        "financial services"
+      ],
+      "potential_roles": [
+        "sponsor_prospect",
+        "mentor_source",
+        "speaker_source"
+      ],
+      "location": "UK",
+      "contact_routes": [
+        {
+          "label": "GreatUniHack sponsorship route",
+          "url": "https://greatunihack.com/",
+          "type": "event_sponsor_route"
+        }
+      ],
+      "source_ids": [
+        "s_guh_linkedin"
+      ],
+      "confidence": "medium",
+      "verification_status": "partially_verified",
+      "notes": "Sponsor evidence comes from a public LinkedIn result quoting an event organiser post; seek direct primary confirmation before treating as verified."
+    },
+    {
+      "id": "org_reply",
+      "kind": "organisation",
+      "name": "Reply",
+      "category": "Technology consulting",
+      "description": "Named among GreatUniHack 2026 sponsors in a public event-related thank-you post.",
+      "sectors": [
+        "technology consulting",
+        "software",
+        "digital transformation"
+      ],
+      "potential_roles": [
+        "sponsor_prospect",
+        "technical_speaker",
+        "mentor_source"
+      ],
+      "location": "UK",
+      "contact_routes": [
+        {
+          "label": "GreatUniHack sponsorship route",
+          "url": "https://greatunihack.com/",
+          "type": "event_sponsor_route"
+        }
+      ],
+      "source_ids": [
+        "s_guh_linkedin"
+      ],
+      "confidence": "medium",
+      "verification_status": "partially_verified"
+    },
+    {
+      "id": "org_bny",
+      "kind": "organisation",
+      "name": "BNY",
+      "category": "Financial services",
+      "description": "Named among GreatUniHack 2026 sponsors in a public event-related thank-you post.",
+      "sectors": [
+        "financial services",
+        "technology",
+        "data"
+      ],
+      "potential_roles": [
+        "sponsor_prospect",
+        "speaker_source",
+        "mentor_source"
+      ],
+      "location": "UK",
+      "contact_routes": [
+        {
+          "label": "GreatUniHack sponsorship route",
+          "url": "https://greatunihack.com/",
+          "type": "event_sponsor_route"
+        }
+      ],
+      "source_ids": [
+        "s_guh_linkedin"
+      ],
+      "confidence": "medium",
+      "verification_status": "partially_verified"
+    },
+    {
+      "id": "org_yubico",
+      "kind": "organisation",
+      "name": "Yubico",
+      "category": "Cybersecurity technology company",
+      "description": "Named among GreatUniHack 2026 sponsors in a public event-related thank-you post.",
+      "sectors": [
+        "cybersecurity",
+        "identity",
+        "authentication",
+        "hardware"
+      ],
+      "potential_roles": [
+        "sponsor_prospect",
+        "technical_speaker",
+        "judge_source"
+      ],
+      "location": "Global; UK outreach route to verify",
+      "contact_routes": [
+        {
+          "label": "GreatUniHack sponsorship route",
+          "url": "https://greatunihack.com/",
+          "type": "event_sponsor_route"
+        }
+      ],
+      "source_ids": [
+        "s_guh_linkedin"
+      ],
+      "confidence": "medium",
+      "verification_status": "partially_verified"
+    },
+    {
+      "id": "person_dan_griffiths",
+      "kind": "person",
+      "name": "Dan Griffiths",
+      "category": "Public-sector climate and low-carbon professional",
+      "description": "Identified by the University of Manchester as Head of Low Carbon at GMCA and a judge at the 2025 Greater Manchester Student Hackathon.",
+      "expertise": [
+        "low carbon",
+        "climate policy",
+        "regional innovation"
+      ],
+      "potential_roles": [
+        "judge",
+        "speaker",
+        "mentor"
+      ],
+      "organisation_ids": [
+        "org_gmca"
+      ],
+      "contact_routes": [
+        {
+          "label": "GMCA official contact route",
+          "url": "https://www.greatermanchester-ca.gov.uk/",
+          "type": "organisation_contact"
+        }
+      ],
+      "source_ids": [
+        "s_uom_climate_hackathon",
+        "s_climate_hackathon_luma"
+      ],
+      "confidence": "high",
+      "verification_status": "source_verified",
+      "notes": "Role is as stated in the 2025 event report; verify current title before outreach. No personal email inferred."
+    },
+    {
+      "id": "person_niamh_donovan",
+      "kind": "person",
+      "name": "Niamh Donovan",
+      "category": "Climate-tech ecosystem professional",
+      "description": "Identified by the University of Manchester as Ecosystem Manager at Sustainable Ventures North and a judge at the 2025 Greater Manchester Student Hackathon.",
+      "expertise": [
+        "climate tech",
+        "startup ecosystem",
+        "sustainability"
+      ],
+      "potential_roles": [
+        "judge",
+        "speaker",
+        "mentor"
+      ],
+      "organisation_ids": [
+        "org_sustainable_ventures"
+      ],
+      "contact_routes": [
+        {
+          "label": "Sustainable Ventures official website",
+          "url": "https://www.sustainableventures.co.uk/",
+          "type": "organisation_contact"
+        }
+      ],
+      "source_ids": [
+        "s_uom_climate_hackathon",
+        "s_climate_hackathon_luma"
+      ],
+      "confidence": "high",
+      "verification_status": "source_verified",
+      "notes": "Role is historical to the 2025 report; verify current affiliation. No personal email inferred."
+    },
+    {
+      "id": "person_josh_gamlin",
+      "kind": "person",
+      "name": "Josh Gamlin",
+      "category": "Startup ecosystem professional",
+      "description": "Identified by the University of Manchester as representing Generator MCR and serving as a judge at the 2025 Greater Manchester Student Hackathon.",
+      "expertise": [
+        "startups",
+        "innovation",
+        "entrepreneurship"
+      ],
+      "potential_roles": [
+        "judge",
+        "speaker",
+        "mentor"
+      ],
+      "organisation_ids": [
+        "org_generator"
+      ],
+      "contact_routes": [
+        {
+          "label": "Generator MCR official website",
+          "url": "https://www.generator-mcr.com/",
+          "type": "organisation_contact"
+        }
+      ],
+      "source_ids": [
+        "s_uom_climate_hackathon"
+      ],
+      "confidence": "high",
+      "verification_status": "source_verified",
+      "notes": "Verify current role and contact route before outreach."
+    },
+    {
+      "id": "person_philip_dovgopol",
+      "kind": "person",
+      "name": "Philip Dovgopol",
+      "category": "Startup ecosystem professional",
+      "description": "Listed as a judge for the Greater Manchester Student Hackathon event listing; associated with Generator.",
+      "expertise": [
+        "entrepreneurship",
+        "startup ecosystem"
+      ],
+      "potential_roles": [
+        "judge",
+        "mentor",
+        "speaker"
+      ],
+      "organisation_ids": [
+        "org_generator"
+      ],
+      "contact_routes": [
+        {
+          "label": "Generator MCR official website",
+          "url": "https://www.generator-mcr.com/",
+          "type": "organisation_contact"
+        }
+      ],
+      "source_ids": [
+        "s_climate_hackathon_luma"
+      ],
+      "confidence": "medium",
+      "verification_status": "partially_verified",
+      "notes": "Name and association are from an event listing; independently verify current title."
+    },
+    {
+      "id": "person_hanzila_hussain",
+      "kind": "person",
+      "name": "Hanzila Hussain",
+      "category": "Student technology community organiser",
+      "description": "Listed as Co-Chair of GDG On Campus at the University of Manchester and a judge at the 2025 GreatUniHack x GDG Challenge.",
+      "expertise": [
+        "developer communities",
+        "Google Developer Groups",
+        "student events"
+      ],
+      "potential_roles": [
+        "judge",
+        "event_organiser",
+        "community_partner"
+      ],
+      "contact_routes": [
+        {
+          "label": "GDG event organiser profile",
+          "url": "https://gdg.community.dev/events/details/google-gdg-on-campus-the-university-of-manchester-manchester-united-kingdom-presents-greatunihack-x-gdg-challenge/",
+          "type": "event_profile"
+        }
+      ],
+      "source_ids": [
+        "s_gdg_greatunihack_2025"
+      ],
+      "confidence": "medium",
+      "verification_status": "partially_verified",
+      "notes": "Historical student leadership role; confirm current status."
+    },
+    {
+      "id": "person_liang_zhang",
+      "kind": "person",
+      "name": "Liang Zhang",
+      "category": "Technical judge",
+      "description": "Listed as a judge for the 2025 GreatUniHack x GDG Challenge.",
+      "expertise": [
+        "technical judging"
+      ],
+      "potential_roles": [
+        "judge"
+      ],
+      "contact_routes": [
+        {
+          "label": "GDG event listing",
+          "url": "https://gdg.community.dev/events/details/google-gdg-on-campus-the-university-of-manchester-manchester-united-kingdom-presents-greatunihack-x-gdg-challenge/",
+          "type": "event_profile"
+        }
+      ],
+      "source_ids": [
+        "s_gdg_greatunihack_2025"
+      ],
+      "confidence": "medium",
+      "verification_status": "partially_verified",
+      "notes": "Insufficient public detail to infer affiliation or expertise; needs further research."
+    }
+  ],
+  "events": [
+    {
+      "id": "event_gm_student_climate_2025",
+      "name": "Greater Manchester Student Hackathon: Innovating for a Greener Future",
+      "date": "2025-11-24",
+      "location": "Manchester, UK",
+      "description": "One-day student climate and sustainability challenge involving University of Manchester and Manchester Metropolitan University students.",
+      "roles": [
+        "Masood Entrepreneurship Centre: delivery partner",
+        "GMCA: delivery partner and judge affiliation",
+        "Sustainable Ventures: delivery partner and judge affiliation",
+        "Generator MCR: delivery partner and judge affiliation"
+      ],
+      "source_ids": [
+        "s_uom_climate_hackathon",
+        "s_climate_hackathon_luma"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "event_greatunihack_2026",
+      "name": "GreatUniHack 2026",
+      "date": "2026-11-07",
+      "location": "Nancy Rothwell Building, University of Manchester, Manchester, UK",
+      "description": "Student hackathon; official site lists GitHub and Lovable as sponsors. A public event-related post names additional supporting sponsors.",
+      "roles": [
+        "GitHub: official-site sponsor",
+        "Lovable: official-site sponsor",
+        "Other sponsors: secondary public post, pending primary confirmation"
+      ],
+      "source_ids": [
+        "s_guh_2026",
+        "s_guh_linkedin"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "event_greatunihack_gdg_2025",
+      "name": "GreatUniHack x GDG Challenge",
+      "date": "2025-11-08",
+      "location": "Nancy Rothwell Building, Manchester, UK",
+      "description": "Google Developer Groups on Campus event listing with named judges and organisers.",
+      "roles": [
+        "Hanzila Hussain: judge",
+        "Liang Zhang: judge",
+        "Arefin: judge"
+      ],
+      "source_ids": [
+        "s_gdg_greatunihack_2025"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "id": "event_hackabot_2025",
+      "name": "Hack-A-Bot 2025",
+      "date": "2025",
+      "location": "Department of Electrical and Electronic Engineering, University of Manchester, UK",
+      "description": "Robotics hackathon organised by RoboSoc; a public society post thanked sponsors and partners.",
+      "roles": [
+        "Sony",
+        "Icenine",
+        "Amentum",
+        "Cradle",
+        "EEESoc",
+        "Red Bull",
+        "Domino's",
+        "Nancy Building teams"
+      ],
+      "source_ids": [
+        "s_hackabot_2025"
+      ],
+      "confidence": "medium"
+    }
+  ],
+  "relationships": [
+    {
+      "from": "person_dan_griffiths",
+      "to": "event_gm_student_climate_2025",
+      "type": "judge_at",
+      "source_ids": [
+        "s_uom_climate_hackathon"
+      ]
+    },
+    {
+      "from": "person_niamh_donovan",
+      "to": "event_gm_student_climate_2025",
+      "type": "judge_at",
+      "source_ids": [
+        "s_uom_climate_hackathon"
+      ]
+    },
+    {
+      "from": "person_josh_gamlin",
+      "to": "event_gm_student_climate_2025",
+      "type": "judge_at",
+      "source_ids": [
+        "s_uom_climate_hackathon"
+      ]
+    },
+    {
+      "from": "person_philip_dovgopol",
+      "to": "event_gm_student_climate_2025",
+      "type": "judge_at",
+      "source_ids": [
+        "s_climate_hackathon_luma"
+      ]
+    },
+    {
+      "from": "person_hanzila_hussain",
+      "to": "event_greatunihack_gdg_2025",
+      "type": "judge_at",
+      "source_ids": [
+        "s_gdg_greatunihack_2025"
+      ]
+    },
+    {
+      "from": "person_liang_zhang",
+      "to": "event_greatunihack_gdg_2025",
+      "type": "judge_at",
+      "source_ids": [
+        "s_gdg_greatunihack_2025"
+      ]
+    },
+    {
+      "from": "org_mec",
+      "to": "event_gm_student_climate_2025",
+      "type": "delivery_partner",
+      "source_ids": [
+        "s_uom_climate_hackathon"
+      ]
+    },
+    {
+      "from": "org_gmca",
+      "to": "event_gm_student_climate_2025",
+      "type": "delivery_partner",
+      "source_ids": [
+        "s_uom_climate_hackathon"
+      ]
+    },
+    {
+      "from": "org_sustainable_ventures",
+      "to": "event_gm_student_climate_2025",
+      "type": "delivery_partner",
+      "source_ids": [
+        "s_uom_climate_hackathon"
+      ]
+    },
+    {
+      "from": "org_generator",
+      "to": "event_gm_student_climate_2025",
+      "type": "delivery_partner",
+      "source_ids": [
+        "s_uom_climate_hackathon"
+      ]
+    },
+    {
+      "from": "org_mmu",
+      "to": "event_gm_student_climate_2025",
+      "type": "university_partner",
+      "source_ids": [
+        "s_uom_climate_hackathon"
+      ]
+    },
+    {
+      "from": "org_github",
+      "to": "event_greatunihack_2026",
+      "type": "sponsor",
+      "source_ids": [
+        "s_guh_2026"
+      ]
+    },
+    {
+      "from": "org_lovable",
+      "to": "event_greatunihack_2026",
+      "type": "sponsor",
+      "source_ids": [
+        "s_guh_2026"
+      ]
+    },
+    {
+      "from": "org_natwest",
+      "to": "event_greatunihack_2026",
+      "type": "sponsor",
+      "source_ids": [
+        "s_guh_linkedin"
+      ]
+    },
+    {
+      "from": "org_reply",
+      "to": "event_greatunihack_2026",
+      "type": "sponsor",
+      "source_ids": [
+        "s_guh_linkedin"
+      ]
+    },
+    {
+      "from": "org_bny",
+      "to": "event_greatunihack_2026",
+      "type": "sponsor",
+      "source_ids": [
+        "s_guh_linkedin"
+      ]
+    },
+    {
+      "from": "org_yubico",
+      "to": "event_greatunihack_2026",
+      "type": "sponsor",
+      "source_ids": [
+        "s_guh_linkedin"
+      ]
+    },
+    {
+      "from": "org_mec",
+      "to": "event_gm_student_climate_2025",
+      "type": "organiser_partner",
+      "source_ids": [
+        "s_uom_climate_hackathon"
+      ]
+    }
+  ]
+}
