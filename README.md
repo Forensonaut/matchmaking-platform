@@ -112,10 +112,10 @@ The application now requires Supabase authentication before opening the workspac
 1. Create a Supabase project.
 2. In **Authentication → Providers**, enable Google and configure the Google OAuth client ID/secret.
 3. In Google Cloud Console, add the Supabase callback URL shown in the Supabase Google provider settings (normally `https://<project-ref>.supabase.co/auth/v1/callback`) as an authorised redirect URI.
-4. In Supabase **Authentication → URL Configuration**, add `http://localhost:3000` and your deployed Vercel origin to the allowed redirect URLs. Update the following numbered steps accordingly.
-4. In the Supabase SQL Editor, run `supabase/migrations/20261205_workspace_state.sql`.
-5. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`. These are the project URL and publishable/anon key, not a service-role key.
-6. Restart the dev server. Configure the same two variables in Vercel before deployment.
+4. In Supabase **Authentication → URL Configuration**, add `http://localhost:3000` and your deployed Vercel origin to the allowed redirect URLs.
+5. In the Supabase SQL Editor, run `supabase/migrations/20261205_workspace_state.sql`.
+6. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`. These are the project URL and publishable/anon key, not a service-role key.
+7. Restart the dev server. Configure the same two variables in Vercel before deployment.
 
 The client uses the Supabase anon key with RLS. No service-role key is required or exposed. Research API routes also validate the signed-in user's Supabase access token before using the server-side Tavily key. This is an authentication gate, not a complete quota/rate-limit system; add per-user usage limits before opening registration publicly.
 
