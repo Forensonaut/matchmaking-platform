@@ -15,7 +15,6 @@ export async function POST(request: NextRequest) {
   if (query.length < 8) return NextResponse.json({ error: "Enter a more specific research brief (at least 8 characters)." }, { status: 400 });
   if (query.length > 700) return NextResponse.json({ error: "Research brief is too long (700 character maximum)." }, { status: 400 });
 
-  const location = ""; // Worldwide search: no geographic filter is applied.
   const roles = Array.isArray(body.roles) ? body.roles.slice(0, 6).join(", ") : "";
   const searches = [
     query + (roles ? " " + roles : "") + " worldwide global people organisations official websites",
