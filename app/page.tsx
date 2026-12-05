@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { createClient, type User } from "@supabase/supabase-js";
 import { rankPartners, type EventBrief } from "@/lib/matching";
 
 type Screen = "Overview" | "Research" | "Discover" | "Organisations" | "Pipeline" | "Event brief";
@@ -37,6 +38,16 @@ function Avatar({ org, small = false }: { org: typeof orgs[number]; small?: bool
 function Button({ children, onClick, variant = "primary" }: { children: React.ReactNode; onClick?: () => void; variant?: "primary" | "secondary" | "quiet" }) { return <button onClick={onClick} className={`button button-${variant}`}>{children}</button>; }
 
 export default function Home() {
+  const supabase = useMemo(() => {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    return url && key ? createClient(url, key) : null;
+  }, []);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [workspaceLoading, setWorkspaceLoading] = useState(false);
+  const [syncError, setSyncError] = useState("");
+  const [authError, setAuthError] = useState("");
   const [screen, setScreen] = useState<Screen>("Overview");
   const [brief, setBrief] = useState<EventBrief>(initial);
   const [saved, setSaved] = useState<string[]>(["northstar", "greengrid", "founders", "orbit", "brightpath", "responsible"]);
@@ -71,13 +82,78 @@ export default function Home() {
   const [researchDraftMeta, setResearchDraftMeta] = useState<{to:string;subject:string;purpose:string;context:string;profileName:string}|null>(null);
   const [newOrg, setNewOrg] = useState({name:"",type:"Technology",description:"",location:"Manchester, UK",support:"Sponsorship · Mentors",tags:"Technology, Community"});
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem("matchwork-workspace-v1");
-      if (raw) { const data = JSON.parse(raw); if (data.brief) setBrief(data.brief); if (Array.isArray(data.saved)) setSaved(data.saved); if (data.stages) setStages(data.stages); if (data.feedback) setFeedbackReasons(data.feedback); if (Array.isArray(data.customOrgs)) setCustomOrgs(data.customOrgs); if (data.contactNotes) setContactNotes(data.contactNotes); }
-    } catch { /* Ignore malformed demo data. */ }
-    setHydrated(true);
-  }, []);
-  useEffect(() => { if (hydrated) localStorage.setItem("matchwork-workspace-v1", JSON.stringify({brief,saved,stages,feedback:feedbackReasons,customOrgs,contactNotes})); }, [hydrated,brief,saved,stages,feedbackReasons,customOrgs,contactNotes]);
+    if (!supabase) { setAuthLoading(false); return; }
+    let active = true;
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!active) return;
+      if (error) setAuthError(error.message);
+      setAuthUser(data.session?.user ?? null);
+      setAuthLoading(false);
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAuthUser(session?.user ?? null);
+      if (!session?.user) setHydrated(false);
+    });
+    return () => { active = false; subscription.unsubscribe(); };
+  }, [supabase]);
+
+  useEffect(() => {
+    if (!supabase || !authUser) { setHydrated(false); return; }
+    let active = true;
+    setWorkspaceLoading(true);
+    setSyncError("");
+    setHydrated(false);
+    supabase.from("workspace_state").select("workspace").eq("user_id", authUser.id).maybeSingle().then(({ data, error }) => {
+      if (!active) return;
+      if (error) {
+        setSyncError("Could not load your cloud workspace: " + error.message);
+        setWorkspaceLoading(false);
+        return;
+      }
+      const workspace = data?.workspace as any;
+      if (workspace && typeof workspace === "object") {
+        if (workspace.brief) setBrief(workspace.brief);
+        if (Array.isArray(workspace.saved)) setSaved(workspace.saved);
+        if (workspace.stages) setStages(workspace.stages);
+        if (workspace.feedback) setFeedbackReasons(workspace.feedback);
+        if (Array.isArray(workspace.customOrgs)) setCustomOrgs(workspace.customOrgs);
+        if (workspace.contactNotes) setContactNotes(workspace.contactNotes);
+      }
+      setHydrated(true);
+      setWorkspaceLoading(false);
+    });
+    return () => { active = false; };
+  }, [supabase, authUser]);
+
+  useEffect(() => {
+    if (!supabase || !authUser || !hydrated) return;
+    const workspace = { brief, saved, stages, feedback: feedbackReasons, customOrgs, contactNotes };
+    const timeout = window.setTimeout(async () => {
+      const { error } = await supabase.from("workspace_state").upsert(
+        { user_id: authUser.id, workspace, updated_at: new Date().toISOString() },
+        { onConflict: "user_id" }
+      );
+      if (error) setSyncError("Cloud save failed: " + error.message);
+      else setSyncError("");
+    }, 700);
+    return () => window.clearTimeout(timeout);
+  }, [supabase, authUser, hydrated, brief, saved, stages, feedbackReasons, customOrgs, contactNotes]);
+
+  async function signInWithGoogle() {
+    if (!supabase) return;
+    setAuthError("");
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: window.location.origin }
+    });
+    if (error) setAuthError(error.message);
+  }
+
+  async function signOut() {
+    if (!supabase) return;
+    const { error } = await supabase.auth.signOut();
+    if (error) setAuthError(error.message);
+  }
   function notify(message: string) { setToast(message); window.setTimeout(() => setToast(""), 2400); }
   function draftIntro(id: string) {
     const org = [...orgs, ...customOrgs].find(item => item.id === id); if (!org) return;
@@ -199,6 +275,19 @@ export default function Home() {
     notify("Pipeline exported as CSV");
   }
 
+  if (!supabase) {
+    return <main className="auth-screen"><section className="auth-card"><Mark>m</Mark><p className="eyebrow">MATCHWORK SETUP</p><h1>Connect your Supabase project.</h1><p>Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env.local, then restart the development server.</p><p className="auth-help">The same variables must be configured in your Vercel project before deployment.</p></section></main>;
+  }
+  if (authLoading || (authUser && workspaceLoading)) {
+    return <main className="auth-screen"><section className="auth-card"><Mark>m</Mark><h1>{authLoading ? "Checking your session…" : "Loading your workspace…"}</h1><p>Your Matchwork data is stored in Supabase.</p></section></main>;
+  }
+  if (!authUser) {
+    return <main className="auth-screen"><section className="auth-card"><Mark>m</Mark><p className="eyebrow">PARTNERSHIP INTELLIGENCE</p><h1>Welcome to Matchwork.</h1><p>Sign in to access your saved organisations, research and partnership pipeline from any device.</p><button className="button button-primary auth-google-button" onClick={signInWithGoogle}>Continue with Google</button>{authError && <p className="auth-error" role="alert">{authError}</p>}<p className="auth-help">Your workspace is stored in a shared Supabase project with private, user-scoped access.</p></section></main>;
+  }
+  if (!hydrated) {
+    return <main className="auth-screen"><section className="auth-card"><Mark>m</Mark><h1>Workspace unavailable.</h1><p>{syncError || "Matchwork could not safely load your saved workspace."}</p><button className="button button-secondary" onClick={() => window.location.reload()}>Retry</button><button className="button button-quiet" onClick={signOut}>Sign out</button></section></main>;
+  }
+
   return (
     <main className="workspace">
       <aside className="sidebar">
@@ -214,8 +303,9 @@ export default function Home() {
       </aside>
 
       <section className="main-panel">
-        <header className="topbar"><div className="breadcrumbs"><span>Workspace</span><b>/</b><strong>{screen}</strong></div><div className="top-actions"><span className="live-indicator"><i/> Demo workspace</span><button className="icon-button" aria-label="Notifications" onClick={()=>setShowNotifications(v=>!v)}>♧</button><span className="user-avatar top-avatar">TK</span></div></header>
+        <header className="topbar"><div className="breadcrumbs"><span>Workspace</span><b>/</b><strong>{screen}</strong></div><div className="top-actions"><span className="live-indicator"><i/> {syncError ? "Sync issue" : "Cloud workspace"}</span><button className="icon-button" aria-label="Notifications" onClick={()=>setShowNotifications(v=>!v)}>♧</button><span className="user-email">{authUser.email}</span><button className="signout-button" onClick={signOut}>Sign out</button></div></header>
         <div className="content-area">
+          {syncError && <div className="research-error" role="alert">{syncError}</div>}
           {screen === "Overview" && <>
             <div className="page-heading"><div><p className="eyebrow">SATURDAY, 5 DECEMBER 2026 <span>•</span> YOUR WORKSPACE</p><h1>Good afternoon.</h1><p className="subheading">Here’s what’s happening with your partnerships.</p></div><Button onClick={() => go("Event brief")}>＋ Create event brief</Button></div>
             <section className="event-banner"><div className="event-banner-copy"><span className="banner-kicker">ACTIVE EVENT <i/> IN PLANNING</span><h2>{brief.name}</h2><p>{brief.description}</p><div className="banner-meta"><span>⌖ {brief.location}</span><span>◷ Date to be confirmed</span><span>♧ Student-led event</span></div><Button variant="secondary" onClick={() => go("Event brief")}>Edit event brief ↗</Button></div><div className="banner-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="orbit-core">m</div><span className="orbit-node node-one">N</span><span className="orbit-node node-two">G</span><span className="orbit-node node-three">F</span><span className="orbit-node node-four">D</span></div></section>
