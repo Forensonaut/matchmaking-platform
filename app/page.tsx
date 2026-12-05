@@ -94,8 +94,16 @@ export default function Home() {
     setResearchLoading(true); setResearchError(""); setResearchResults([]); setResearchProfile(null);
     try {
       const response = await fetch("/api/research", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({query:researchQuery,scope:"worldwide",roles:[brief.partnerType,brief.goals],depth:"basic"}) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Research request failed.");
+      const responseText = await response.text();
+      let data: { error?: string; results?: ResearchResult[]; searchedAt?: string; query?: string };
+      try {
+        data = responseText ? JSON.parse(responseText) : {};
+      } catch {
+        throw new Error(response.status >= 500
+          ? "The research server returned an invalid response. Check the server terminal for the underlying error and try again."
+          : "The research server returned an unreadable response.");
+      }
+      if (!response.ok) throw new Error(data.error || "Research request failed (HTTP " + response.status + ").");
       setResearchResults(data.results || []); setResearchMeta({searchedAt:data.searchedAt,query:data.query});
       if (!data.results?.length) setResearchError("No results were returned. Try a broader or more specific query.");
     } catch (error) { setResearchError(error instanceof Error ? error.message : "Research request failed."); }
