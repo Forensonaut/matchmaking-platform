@@ -5,8 +5,8 @@ An event-partnership discovery MVP. Organisers describe an event and its needs; 
 ## Stack
 - Next.js App Router, React, TypeScript
 - Tailwind CSS
-- Supabase PostgreSQL schema (database integration not wired yet)
-- Browser localStorage for demo workspace persistence
+- Supabase Auth (Google OAuth) and PostgreSQL cloud persistence
+- Vercel-ready Next.js application; Tavily API credentials remain server-side
 
 ## Run locally
 Requires Node.js 20.9+.
@@ -19,28 +19,29 @@ Open http://localhost:3000.
 ## Current MVP status
 - [x] Event brief form and partner-type selection
 - [x] Explainable heuristic ranking
-- [x] Save and fit-feedback interactions (browser-local)
+- [x] Save and fit-feedback interactions (Supabase cloud workspace)
 - [x] Discovery search, partner-role filters, saved-only view and sorting
 - [x] Editable outreach message drafts with copy-to-clipboard
 - [x] Partnership pipeline with CSV export
-- [x] Local persistence for event brief, shortlist, pipeline stages, feedback, user-added demo profiles and contact notes
+- [x] Per-user cloud persistence for event brief, shortlist, pipeline stages, feedback, user-added/researched profiles and contact notes
 - [x] Eleven fictional seeded organisation profiles across multiple categories
 - [x] Add, edit and delete user-created demo organisation profiles
 - [x] Per-organisation contact notes in the partnership pipeline
 - [x] Workspace activity popover and demo reset
 - [x] Initial Supabase schema
-- [ ] Supabase auth and persistence
-- [ ] Verified partner data ingestion
-- [ ] Sync workspace, feedback and partnership outcomes to Supabase
+- [x] Supabase Google OAuth sign-in and owner-scoped workspace persistence
+- [x] Authenticated access to live research API routes
+- [ ] Normalised team workspaces and relational partner/evidence records
+- [ ] Per-user search quotas and usage metering
 - [ ] Outreach and response tracking
 
 All eleven seeded profiles are fictional synthetic demo data, not real organisations. Users can add further local demo records from the directory. Scores are heuristic estimates, not a trained AI model. They do not establish availability or willingness to partner.
 
 ## Current interaction limits
-The demo stores state in localStorage on the current browser/device. It is not multi-user or cloud-synchronised. Fit feedback applies a small local ranking adjustment; it is not model training. Outreach drafts are never sent automatically.
+The signed-in workspace is saved to Supabase and syncs across browsers/devices for the same account. Fit feedback applies a small heuristic ranking adjustment; it is not model training. Outreach drafts are never sent automatically. The current persistence layer stores one JSONB workspace document per user; it is not yet a normalised multi-user CRM with shared team workspaces.
 
 ## Supabase
-Create a Supabase project and run supabase/schema.sql in its SQL Editor. Add the project URL and anon key to .env.local. Do not commit secrets. Enable and test row-level security before exposing database tables.
+Create a Supabase project, enable Google under Authentication → Providers, and run `supabase/migrations/20261205_workspace_state.sql` in the SQL Editor. Configure the project URL and anon/publishable key in `.env.local`. The migration enables RLS and restricts each workspace row to its authenticated owner. Do not expose or use a service-role key in the browser.
 
 ## Product principles
 Show evidence for recommendations; distinguish verified facts from inferred fit; measure completed introductions and partnerships rather than sign-ups alone. Never fabricate contacts, sponsorship history or commitments.
@@ -75,7 +76,7 @@ Each research request runs several complementary Tavily searches, de-duplicates 
 
 The API route is `app/api/research/route.ts`. It uses Tavily's REST Search endpoint directly and keeps the API key on the server. Search is dynamic and uncached. Tavily's own API coverage, indexing, quotas and site access restrictions apply.
 
-**Deployment security:** before making the research endpoint public, add authentication or an access gate and per-user rate limits/budget controls to prevent API-key credit abuse. Do not expose the endpoint as an unrestricted public search proxy.
+**Deployment security:** both research endpoints now require a valid Supabase access token. This blocks anonymous use but is not a complete quota/rate-limit system; add per-user usage metering and limits before opening registration publicly.
 
 
 ## Research relevance, profiles and outreach (updated 5 Dec 2026)
@@ -92,8 +93,8 @@ The API route is `app/api/research/route.ts`. It uses Tavily's REST Search endpo
 - Cards show an overview, relevance terms, expertise signals, possible contribution signals, public contact details found in extracted text, evidence excerpts and source URLs.
 - Identity grouping is based on display-name matching only; multiple pages with the same name are not proof of the same entity.
 - Outreach drafts show the intended recipient/contact route, subject, purpose and research context. They are editable and copied manually; Matchwork does not send email.
-- **Add to Organisations** adds the research lead to the current browser workspace and places it in the Shortlisted pipeline stage.
-- At present, this save uses browser localStorage. It is not yet a shared Supabase database record and will not sync across browsers or users.
+- **Add to Organisations** adds the research lead to the signed-in user's Supabase workspace and places it in the Shortlisted pipeline stage.
+- Saved profile data, source links, evidence excerpts and contacts are included in the cloud workspace record. Research search results that have not been saved as prospects remain temporary.
 
 ### Deployment and API-key ownership
 - Tavily calls are made only from server-side Next.js API routes. The browser never receives the Tavily secret.
@@ -110,7 +111,8 @@ The application now requires Supabase authentication before opening the workspac
 ### Required setup
 1. Create a Supabase project.
 2. In **Authentication → Providers**, enable Google and configure the Google OAuth client ID/secret.
-3. In **Authentication → URL Configuration**, add the local redirect URL (for example `http://localhost:3000`) and the deployed Vercel URL. Add any exact callback/redirect URLs requested by the Supabase Google provider setup.
+3. In Google Cloud Console, add the Supabase callback URL shown in the Supabase Google provider settings (normally `https://<project-ref>.supabase.co/auth/v1/callback`) as an authorised redirect URI.
+4. In Supabase **Authentication → URL Configuration**, add `http://localhost:3000` and your deployed Vercel origin to the allowed redirect URLs. Update the following numbered steps accordingly.
 4. In the Supabase SQL Editor, run `supabase/migrations/20261205_workspace_state.sql`.
 5. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`. These are the project URL and publishable/anon key, not a service-role key.
 6. Restart the dev server. Configure the same two variables in Vercel before deployment.
