@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getAuthenticatedUser } from "@/lib/supabase/auth";
 export const runtime = "nodejs"; export const dynamic = "force-dynamic";
 type TavilyResult = { title?:string; url?:string; content?:string; score?:number; published_date?:string };
 const stop=new Set(["this","that","with","from","your","their","they","them","have","will","would","could","should","about","into","through","looking","find","potential","partner","partners","global","worldwide","organisation","organisations","company","companies","people","person","event","events","support","supporting","provide","providing","based","across","which","what","when","where","whose","also","more","than","such","some","into","for","and","the","are","was","were","our","you","who","how","why"]);
 function tokens(s:string){return [...new Set((s.toLowerCase().match(/[a-z0-9+#.-]{3,}/g)||[]).filter(t=>!stop.has(t)))].slice(0,100);}
 function relevance(title:string,content:string,query:string,roles:string[]){ const wanted=tokens(query+" "+roles.join(" ")); const text=(title+" "+content).toLowerCase(); const hits=wanted.filter(t=>text.includes(t)); const coverage=wanted.length?hits.length/wanted.length:0; const exactPhrases=[query.toLowerCase().trim(),...roles.map(x=>x.toLowerCase().trim())].filter(x=>x.length>4&&text.includes(x)); const phraseBoost=Math.min(.2,exactPhrases.length*.07); const score=Math.round(Math.min(1,coverage*.78+phraseBoost)*100); return {score,matchedTerms:hits.slice(0,8),coverage:Math.round(coverage*100)}; }
 export async function POST(request:NextRequest){
+ const user = await getAuthenticatedUser(request);
+ if (!user) return NextResponse.json({error:"Sign in to use live research."},{status:401});
  const key=process.env.TAVILY_API_KEY; if(!key)return NextResponse.json({error:"Tavily is not configured. Add TAVILY_API_KEY to .env.local and your deployment environment."},{status:503});
  let body:{query?:string;scope?:"worldwide";roles?:string[];depth?:"basic"|"advanced"}; try{body=await request.json();}catch{return NextResponse.json({error:"Invalid request body."},{status:400});}
  const query=String(body.query||"").trim(); if(query.length<8)return NextResponse.json({error:"Enter a more specific research brief (at least 8 characters)."},{status:400});
