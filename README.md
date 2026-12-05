@@ -101,3 +101,20 @@ The API route is `app/api/research/route.ts`. It uses Tavily's REST Search endpo
 - The deployed app uses the configured server key for all users. That means the account owner pays for usage and must monitor quotas. A public deployment must add authentication, per-user rate limits, usage metering and abuse protection before being opened broadly; otherwise visitors could consume the owner's Tavily credits.
 - For a multi-customer SaaS, choose a deliberate billing model: platform-owned provider key with per-account quotas and cost controls, or customer-provided keys stored encrypted server-side. Never ask users to paste provider secrets into browser code or store them in localStorage.
 - Supabase is currently a schema/dependency only. Authentication, RLS policies and database persistence are not wired into the app yet. The next persistence milestone is to save organisations, sources/evidence, contacts, outreach drafts and pipeline state into owner-scoped Supabase tables after auth and row-level security are implemented and tested.
+
+
+## Supabase authentication and cloud workspace (current implementation)
+
+The application now requires Supabase authentication before opening the workspace. Users sign in with Google through Supabase Auth. Workspace state is stored in `public.workspace_state` as a per-user JSONB document; the browser is no longer the source of truth for event briefs, saved prospects, pipeline stages, feedback, custom organisations or contact notes. Supabase Row Level Security policies restrict each row to its owner.
+
+### Required setup
+1. Create a Supabase project.
+2. In **Authentication → Providers**, enable Google and configure the Google OAuth client ID/secret.
+3. In **Authentication → URL Configuration**, add the local redirect URL (for example `http://localhost:3000`) and the deployed Vercel URL. Add any exact callback/redirect URLs requested by the Supabase Google provider setup.
+4. In the Supabase SQL Editor, run `supabase/migrations/20261205_workspace_state.sql`.
+5. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`. These are the project URL and publishable/anon key, not a service-role key.
+6. Restart the dev server. Configure the same two variables in Vercel before deployment.
+
+The client uses the Supabase anon key with RLS. No service-role key is required or exposed. Research API routes also validate the signed-in user's Supabase access token before using the server-side Tavily key. This is an authentication gate, not a complete quota/rate-limit system; add per-user usage limits before opening registration publicly.
+
+The current cloud workspace is one JSONB document per user. This is a pragmatic persistence milestone, not yet a fully normalised multi-tenant partnership CRM. It gives cross-device persistence and isolation. A later migration can split organisations, people, evidence, outreach and pipeline events into relational tables and add team/workspace membership with explicit sharing permissions. Users do not automatically see one another's private prospects.
