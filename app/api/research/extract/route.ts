@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import { getAuthenticatedUser } from "@/lib/supabase/auth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,11 +46,19 @@ function relevantEvidence(text:string,brief:string) { const tokens=[...new Set(b
 export async function POST(request:NextRequest) {
  const user = await getAuthenticatedUser(request);
  if (!user) return NextResponse.json({error:"Sign in to extract research."},{status:401});
+ const token=request.headers.get("authorization")?.replace(/^Bearer\\s+/i,"")||"";
+ const supabaseUrl=process.env.NEXT_PUBLIC_SUPABASE_URL;
+ const anonKey=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+ if(!supabaseUrl||!anonKey) return NextResponse.json({error:"Workspace storage is not configured."},{status:503});
+ const db=createClient(supabaseUrl,anonKey,{global:{headers:{Authorization:"Bearer "+token}},auth:{persistSession:false,autoRefreshToken:false}});
+ const {data:workspaceRow,error:workspaceError}=await db.from("workspace_state").select("workspace").eq("user_id",user.id).maybeSingle();
+ if(workspaceError) return NextResponse.json({error:"Could not verify your plan: "+workspaceError.message},{status:503});
+ const planTier=(workspaceRow?.workspace as any)?.planTier==="Premium"?"Premium":"Free";
  const key=process.env.TAVILY_API_KEY;
  if(!key) return NextResponse.json({error:"Tavily is not configured. Add TAVILY_API_KEY to .env.local."},{status:503});
  let body:{sources?:SourceInput[];brief?:string;aiEnabled?:boolean;planTier?:"Free"|"Premium"};
  try { body=await request.json(); } catch { return NextResponse.json({error:"Invalid extraction request."},{status:400}); }
- const sourceLimit=body.planTier==="Premium"?24:10;
+ const sourceLimit=planTier==="Premium"?24:10;
  const sources=(Array.isArray(body.sources)?body.sources:[]).filter(s=>s&&typeof s.url==="string"&&/^https?:\/\//i.test(s.url)).slice(0,sourceLimit);
  const urls=[...new Set(sources.map(s=>s.url))];
  if(!urls.length) return NextResponse.json({error:"No valid source URLs were provided."},{status:400});
@@ -62,7 +71,7 @@ export async function POST(request:NextRequest) {
    if(!item.url) continue; const text=clean(item.raw_content||item.content||""); if(text.length<120) continue;
    const domain=hostOf(item.url); const sourceTitle=sources.find(s=>s.url===item.url)?.title||domain; const titleName=clean(sourceTitle.split(/\s+[|–—-]\s+|\s*:\s*/)[0]||domain); const name=(/^https?:\/\//i.test(titleName)||titleName.toLowerCase()==="https"||titleName.length<3?domain:titleName).slice(0,140);
    const kind=classify(name,text); const identityKey=name.toLowerCase().replace(/[^a-z0-9]/g,"")||domain; const source={url:item.url,title:sourceTitle,domain};
-   let overview:string|null=null; let summaryMethod="Short extract"; let summaryError=""; if(body.aiEnabled) { try { overview=await generateAiSummary(text,body.brief||"",sourceTitle); if(overview) { overview=limitSummary(overview,45); summaryMethod="Gemini AI"; } } catch(error) { summaryError=error instanceof Error?error.message:"AI summary unavailable"; } } if(!overview) overview=makeSummary(text,body.brief||""); const evidence=relevantEvidence(text,body.brief||"").map(c=>({text:c.text,sourceUrl:item.url,sourceTitle}));
+   let overview:string|null=null; let summaryMethod="Short extract"; let summaryError=""; if(body.aiEnabled && planTier==="Premium") { try { overview=await generateAiSummary(text,body.brief||"",sourceTitle); if(overview) { overview=limitSummary(overview,45); summaryMethod="Gemini AI"; } } catch(error) { summaryError=error instanceof Error?error.message:"AI summary unavailable"; } } if(!overview) overview=makeSummary(text,body.brief||""); const evidence=relevantEvidence(text,body.brief||"").map(c=>({text:c.text,sourceUrl:item.url,sourceTitle}));
    const expertise=expertiseTerms.filter(t=>text.toLowerCase().includes(t)).slice(0,8);
    const contributionSignals=sentences(text).filter(s=>roleTerms.some(t=>s.toLowerCase().includes(t))).slice(0,3);
    const contacts=[...new Set([...(text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)||[]),...(text.match(/https?:\/\/(?:www\.)?(?:linkedin\.com\/(?:in|company)\/|[^\s)"<>]*contact[^\s)"<>]*)/gi)||[])])].slice(0,6);
