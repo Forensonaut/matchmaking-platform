@@ -13,7 +13,7 @@ function classify(title:string,text:string):"Person"|"Organisation"|"Source" { c
 function limitSummary(value:string,maxWords=45) { const cleaned=clean(value); const parts=sentences(cleaned); const chosen=parts.slice(0,2).join(" ")||cleaned; const words=chosen.split(/\s+/); return words.length>maxWords?words.slice(0,maxWords).join(" ")+"…":chosen; }
 function makeSummary(text:string,brief:string) { const ss=sentences(text).filter(x=>!/(cookie|privacy policy|subscribe|all rights reserved|skip to content|menu|javascript)/i.test(x)).slice(0,80); const tokens=[...new Set(brief.toLowerCase().split(/[^a-z0-9+#]+/).filter(x=>x.length>3))].slice(0,60); const ranked=ss.map((s,i)=>({s,i,score:tokens.reduce((n,t)=>n+(s.toLowerCase().includes(t)?1:0),0)})).sort((a,b)=>b.score-a.score||a.i-b.i); const chosen=ranked.slice(0,2).sort((a,b)=>a.i-b.i).map(x=>x.s).join(" ") || ss.slice(0,2).join(" "); return limitSummary(chosen,45); }
 async function generateAiSummary(text:string,brief:string,title:string) {
- const key=process.env.GEMINI_API_KEY;
+ const key=process.env.GEMINI_API_KEY?.trim();
  if(!key) return null;
  const prompt="Write a concise, factual overview of this source for a partnership-intelligence product. Use no more than 45 words. Explain what the organisation, person, document or webpage is and include only facts relevant to the user's event brief. Ignore navigation, OCR debris, cookie text, unrelated links and boilerplate. Do not infer sponsorship willingness, partnership history, identity, contact validity or unsupported claims. If the source is irrelevant, say so briefly. Return only the overview.\\n\\nEvent brief: "+brief+"\\nSource title: "+title+"\\nSource text:\\n"+text.slice(0,10000);
  const models=["gemini-2.5-flash","gemini-2.5-flash-lite","gemini-2.0-flash"];
@@ -22,7 +22,7 @@ async function generateAiSummary(text:string,brief:string,title:string) {
   const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{
    method:"POST",
    headers:{"Content-Type":"application/json","x-goog-api-key":key},
-   body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:120}}),
+   body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:220,thinkingConfig:{thinkingBudget:0}}}),
    cache:"no-store"
   });
   if(response.ok) {
@@ -47,9 +47,10 @@ export async function POST(request:NextRequest) {
  if (!user) return NextResponse.json({error:"Sign in to extract research."},{status:401});
  const key=process.env.TAVILY_API_KEY;
  if(!key) return NextResponse.json({error:"Tavily is not configured. Add TAVILY_API_KEY to .env.local."},{status:503});
- let body:{sources?:SourceInput[];brief?:string;aiEnabled?:boolean};
+ let body:{sources?:SourceInput[];brief?:string;aiEnabled?:boolean;planTier?:"Free"|"Premium"};
  try { body=await request.json(); } catch { return NextResponse.json({error:"Invalid extraction request."},{status:400}); }
- const sources=(Array.isArray(body.sources)?body.sources:[]).filter(s=>s&&typeof s.url==="string"&&/^https?:\/\//i.test(s.url)).slice(0,12);
+ const sourceLimit=body.planTier==="Premium"?24:10;
+ const sources=(Array.isArray(body.sources)?body.sources:[]).filter(s=>s&&typeof s.url==="string"&&/^https?:\/\//i.test(s.url)).slice(0,sourceLimit);
  const urls=[...new Set(sources.map(s=>s.url))];
  if(!urls.length) return NextResponse.json({error:"No valid source URLs were provided."},{status:400});
  try {
