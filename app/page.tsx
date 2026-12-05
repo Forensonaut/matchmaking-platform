@@ -30,7 +30,7 @@ const orgs = [
   { id: "pixel", name: "Pixel & Process", type: "Creative", initials: "P", color: "peach", description: "A fictional digital studio offering product storytelling, design and creative workshops.", tags: ["Design", "Product", "Creative technology"], location: "Manchester, UK", fit: 71, status: "Potential fit", support: "Speakers · Workshops · In-kind support", evidence: "Synthetic demo organisation · not verified" }
 ];
 
-const initialStages: Record<string, Stage> = { northstar: "In conversation", greengrid: "Contacted", founders: "Shortlisted" };
+const initialStages: Record<string, Stage> = { northstar: "In conversation", greengrid: "Contacted", founders: "Shortlisted", orbit: "Shortlisted", brightpath: "Contacted", northern: "Confirmed", responsible: "In conversation", impact: "Shortlisted", pixel: "Contacted" };
 
 function Mark({ children }: { children: React.ReactNode }) { return <span className="brand-mark">{children}</span>; }
 function Avatar({ org, small = false }: { org: typeof orgs[number]; small?: boolean }) { return <span className={`org-avatar ${org.color} ${small ? "small" : ""}`}>{org.initials}</span>; }
@@ -39,7 +39,7 @@ function Button({ children, onClick, variant = "primary" }: { children: React.Re
 export default function Home() {
   const [screen, setScreen] = useState<Screen>("Overview");
   const [brief, setBrief] = useState<EventBrief>(initial);
-  const [saved, setSaved] = useState<string[]>(["northstar", "greengrid", "founders"]);
+  const [saved, setSaved] = useState<string[]>(["northstar", "greengrid", "founders", "orbit", "brightpath", "responsible"]);
   const [feedback, setFeedback] = useState<Record<string, string>>({});
   const [stages, setStages] = useState<Record<string, Stage>>(initialStages);
   const [query, setQuery] = useState("");
@@ -93,7 +93,7 @@ export default function Home() {
     setShowAddOrg(false); notify("Sample organisation added");
   }
   function resetDemo() {
-    setBrief(initial); setSaved(["northstar","greengrid","founders"]); setStages(initialStages); setFeedbackReasons({}); setCustomOrgs([]); setSelected(null); setQuery(""); setFilter("All partners"); setTypeFilter("Any role"); setShowSavedOnly(false);
+    setBrief(initial); setSaved(["northstar","greengrid","founders","orbit","brightpath","responsible"]); setStages(initialStages); setFeedbackReasons({}); setCustomOrgs([]); setSelected(null); setQuery(""); setFilter("All partners"); setTypeFilter("Any role"); setShowSavedOnly(false);
     notify("Demo workspace reset");
   }
   function exportPipeline() {
