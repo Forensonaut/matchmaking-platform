@@ -35,7 +35,7 @@ async function generateAiSummary(text:string,brief:string,title:string) {
  }
  throw new Error(lastError+" Tried Gemini Flash model fallbacks. Check that your API key has access to the Gemini Developer API.");
 }
-function evidenceExcerpt(value:string,maxWords=28) { const cleaned=clean(value).replace(/https?:\\/\\/\\S+/g,"[link]").replace(/\\s*#\\s*/g," ").replace(/\\s+/g," ").trim(); const words=cleaned.split(" "); return words.length>maxWords?words.slice(0,maxWords).join(" ")+"…":cleaned; }
+function evidenceExcerpt(value:string,maxWords=28) { const cleaned=clean(value).replace(/https?:\/\/\S+/g,"[link]").replace(/\s*#\s*/g," ").replace(/\s+/g," ").trim(); const words=cleaned.split(" "); return words.length>maxWords?words.slice(0,maxWords).join(" ")+"…":cleaned; }
 function relevantEvidence(text:string,brief:string) { const tokens=[...new Set(brief.toLowerCase().split(/[^a-z0-9+#]+/).filter(x=>x.length>4))].slice(0,60); return sentences(text).map((s,i)=>({text:s,index:i,score:tokens.reduce((n,t)=>n+(s.toLowerCase().includes(t)?1:0),0)})).filter(x=>x.score>0&&!/(cookie|privacy policy|subscribe|all rights reserved|skip to content|javascript)/i.test(x.text)).sort((a,b)=>b.score-a.score).slice(0,3).map(x=>({...x,text:evidenceExcerpt(x.text)})); }
 export async function POST(request:NextRequest) {
  const user = await getAuthenticatedUser(request);
