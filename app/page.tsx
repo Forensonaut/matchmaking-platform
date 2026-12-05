@@ -173,7 +173,9 @@ export default function Home() {
     if (!researchQuery.trim()) { setResearchError("Describe the people, organisations or expertise you want to find."); return; }
     setResearchLoading(true); setResearchError(""); setResearchResults([]); setResearchProfile(null);
     try {
-      const response = await fetch("/api/research", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({query:researchQuery,scope:"worldwide",roles:[brief.partnerType,brief.goals],depth:"basic"}) });
+      const { data: { session } } = await supabase!.auth.getSession();
+      if (!session?.access_token) throw new Error("Your session expired. Sign in again to run research.");
+      const response = await fetch("/api/research", { method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token}, body:JSON.stringify({query:researchQuery,scope:"worldwide",roles:[brief.partnerType,brief.goals],depth:"basic"}) });
       const responseText = await response.text();
       let data: { error?: string; results?: any[]; searchedAt?: string; query?: string };
       try {
@@ -195,8 +197,10 @@ export default function Home() {
     try {
       const allProfiles:any[] = [];
       const batches = Array.from({length:Math.ceil(researchResults.length/12)},(_,i)=>researchResults.slice(i*12,(i+1)*12));
+      const { data: { session } } = await supabase!.auth.getSession();
+      if (!session?.access_token) throw new Error("Your session expired. Sign in again to extract research.");
       for (const batch of batches) {
-        const response = await fetch("/api/research/extract", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({sources:batch.map(item=>({url:item.url,title:item.title,score:item.score,matchLevel:item.matchLevel,matchedTerms:item.matchedTerms,excerpt:item.excerpt})), brief:researchQuery}) });
+        const response = await fetch("/api/research/extract", { method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token}, body:JSON.stringify({sources:batch.map(item=>({url:item.url,title:item.title,score:item.score,matchLevel:item.matchLevel,matchedTerms:item.matchedTerms,excerpt:item.excerpt})), brief:researchQuery}) });
         const raw = await response.text();
         let data: any = {};
         try { data = raw ? JSON.parse(raw) : {}; } catch { throw new Error("The extraction service returned an unreadable response."); }
