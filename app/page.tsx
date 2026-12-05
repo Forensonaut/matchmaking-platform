@@ -37,6 +37,40 @@ function Mark({ children }: { children: React.ReactNode }) { return <span classN
 function Avatar({ org, small = false }: { org: typeof orgs[number]; small?: boolean }) { return <span className={`org-avatar ${org.color} ${small ? "small" : ""}`}>{org.initials}</span>; }
 function Button({ children, onClick, variant = "primary" }: { children: React.ReactNode; onClick?: () => void; variant?: "primary" | "secondary" | "quiet" }) { return <button onClick={onClick} className={`button button-${variant}`}>{children}</button>; }
 
+type ResearchFit = { score:number; tier:string; dimensions:{sector:number; audience:number; role:number; geography:number; evidence:number; contact:number}; reasons:string[] };
+const fitTokens=(value:string)=>new Set(String(value||"").toLowerCase().replace(/[^a-z0-9]+/g," ").split(/\\s+/).filter(x=>x.length>2&&!["the","and","for","with","from","that","this","are","our","their","your","could","would","about","into","across","find","support","partner","partners","event"].includes(x)));
+function fitOverlap(target:string, candidate:string) {
+ const a=fitTokens(target), b=fitTokens(candidate); if(!a.size||!b.size)return 0;
+ let hits=0; a.forEach(token=>{if(b.has(token))hits++});
+ return Math.min(1,hits/Math.max(3,Math.min(a.size,7)));
+}
+function calculateResearchFit(profile:any, brief:EventBrief):ResearchFit {
+ const expertise=(profile.expertise||[]).join(" ");
+ const contributions=(profile.contributions||[]).join(" ");
+ const overview=profile.overview||"";
+ const relevance=profile.relevance||"";
+ const evidence=(profile.evidence||[]).map((x:any)=>x.text||"").join(" ");
+ const sources=(profile.sources||[]).map((x:any)=>x.title||"").join(" ");
+ const candidate=[profile.name,profile.kind,expertise,contributions,overview,relevance,evidence,sources].join(" ");
+ const sector=fitOverlap([brief.sector,brief.description].join(" "),[expertise,overview,relevance,evidence].join(" "));
+ const audience=fitOverlap(brief.audience,[overview,relevance,evidence,contributions].join(" "));
+ const role=fitOverlap([brief.partnerType,brief.goals].join(" "),[contributions,expertise,overview,relevance,evidence].join(" "));
+ const geo=fitOverlap(brief.location,[candidate,profile.domain||""].join(" "));
+ const evidenceScore=Math.min(1,((profile.evidence||[]).length*0.22)+((profile.sources||[]).length*0.12)+(evidence.length>180?0.18:0));
+ const contactScore=(profile.contacts||[]).length?1:0;
+ const dimensions={sector:Math.round(sector*100),audience:Math.round(audience*100),role:Math.round(role*100),geography:Math.round(geo*100),evidence:Math.round(evidenceScore*100),contact:Math.round(contactScore*100)};
+ const score=Math.round(sector*25+audience*20+role*25+geo*10+evidenceScore*15+contactScore*5);
+ const reasons:string[]=[];
+ if(dimensions.sector>=35)reasons.push("Sector alignment");
+ if(dimensions.audience>=30)reasons.push("Audience alignment");
+ if(dimensions.role>=30)reasons.push("Relevant contribution signals");
+ if(dimensions.geography>=30)reasons.push("Geographic relevance");
+ if(dimensions.evidence>=40)reasons.push("Supporting source evidence");
+ if(dimensions.contact)reasons.push("Public contact route found");
+ if(!reasons.length)reasons.push("Limited evidence of fit so far");
+ return {score,tier:score>=70?"High fit":score>=45?"Possible fit":"Low fit",dimensions,reasons};
+}
+
 export default function Home() {
   const supabase = useMemo(() => {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -77,6 +111,10 @@ export default function Home() {
   const [researchMeta, setResearchMeta] = useState<{searchedAt:string;query:string}|null>(null);
   const [researchProfile, setResearchProfile] = useState<any|null>(null);
   const [researchProfiles, setResearchProfiles] = useState<any[]>([]);
+  const [profileTypeFilter, setProfileTypeFilter] = useState("All types");
+  const [profileFitFilter, setProfileFitFilter] = useState("Any fit");
+  const [profileSort, setProfileSort] = useState("Best fit");
+  const [profileMinScore, setProfileMinScore] = useState("0");
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileError, setProfileError] = useState("");
   const [researchDraftMeta, setResearchDraftMeta] = useState<{to:string;subject:string;purpose:string;context:string;profileName:string}|null>(null);
@@ -164,6 +202,17 @@ export default function Home() {
   const matches = useMemo(() => rankPartners({ ...brief, partnerType: "any" }), [brief]);
   const rankedOrgs = [...orgs, ...customOrgs].map(o => { const base = matches.find(m => m.id === o.id)?.score ?? o.fit; const adjustment = feedbackReasons[o.id] === "good_fit" ? 4 : feedbackReasons[o.id] === "not_fit" ? -12 : 0; return { ...o, fit: Math.max(0, Math.min(100, base + adjustment)) }; });
   const visibleOrgs = useMemo(() => { const list = rankedOrgs.filter(o => (filter === "All partners" || o.type === filter) && (typeFilter === "Any role" || o.support.toLowerCase().includes(typeFilter.toLowerCase())) && (!showSavedOnly || saved.includes(o.id)) && (o.name + o.description + o.tags.join(" ") + o.support).toLowerCase().includes(query.toLowerCase())); return list.sort((a,b) => sortBy === "Name" ? a.name.localeCompare(b.name) : sortBy === "Lowest match" ? a.fit-b.fit : b.fit-a.fit); }, [filter,typeFilter,query,matches,saved,showSavedOnly,sortBy]);
+  const scoredResearchProfiles = useMemo(()=>researchProfiles.map((profile:any)=>({...profile,fitAssessment:calculateResearchFit(profile,brief)})),[researchProfiles,brief]);
+  const visibleResearchProfiles = useMemo(()=>{
+    const min=Number(profileMinScore)||0;
+    const list=scoredResearchProfiles.filter((profile:any)=>{
+      const kind=String(profile.kind||"Other");
+      const typeOk=profileTypeFilter==="All types"||(profileTypeFilter==="Organisations"&&kind==="Organisation")||(profileTypeFilter==="People"&&kind==="Person")||(profileTypeFilter==="Other sources"&&kind!=="Organisation"&&kind!=="Person");
+      const fitOk=profileFitFilter==="Any fit"||(profileFitFilter==="High fit"&&profile.fitAssessment.score>=70)||(profileFitFilter==="Possible fit"&&profile.fitAssessment.score>=45&&profile.fitAssessment.score<70)||(profileFitFilter==="Low fit"&&profile.fitAssessment.score<45);
+      return typeOk&&fitOk&&profile.fitAssessment.score>=min;
+    });
+    return list.sort((a:any,b:any)=>profileSort==="Strongest evidence"?b.fitAssessment.dimensions.evidence-a.fitAssessment.dimensions.evidence:profileSort==="Name A–Z"?String(a.name).localeCompare(String(b.name)):profileSort==="Lowest fit"?a.fitAssessment.score-b.fitAssessment.score:b.fitAssessment.score-a.fitAssessment.score);
+  },[scoredResearchProfiles,profileTypeFilter,profileFitFilter,profileSort,profileMinScore]);
   const selectedOrg = rankedOrgs.find(o => o.id === selected);
   const pipeline = [...orgs, ...customOrgs].filter(o => stages[o.id]);
   const nav: { label: Screen; icon: string; hint?: string }[] = [
@@ -335,8 +384,8 @@ export default function Home() {
             {researchMeta && !researchLoading && <div className="research-results-heading"><div><p className="eyebrow">LIVE SEARCH OUTPUT</p><h2>Sources ranked by relevance</h2><p>{researchResults.length} unique pages · {researchResults.filter((r:any)=>r.score>=55).length} strong · {researchResults.filter((r:any)=>r.score>=25&&r.score<55).length} potential · {researchResults.filter((r:any)=>r.score<25).length} weak matches · {new Date(researchMeta.searchedAt).toLocaleString()}</p></div><span className="research-results-scope">🌐 Worldwide · Live results</span></div>}
             {researchResults.length>0 && <div className="research-profile-action"><div><strong>Extract all {researchResults.length} source pages</strong><span>Read the webpages, build concise prospect cards and preserve claim-level source links. Extraction runs in batches.</span></div><button onClick={buildEvidenceProfiles} disabled={profileLoading}>{profileLoading?"Extracting webpages…":"Build research profiles"}</button></div>}
             {profileError && <div className="research-error">{profileError}</div>}
-            {researchProfiles.length>0 && <><div className="research-results-heading"><div><p className="eyebrow">PARTNER INTELLIGENCE</p><h2>{researchProfiles.length} intelligence cards</h2><p>Concise source-derived summaries. Open evidence links to verify details.</p></div></div><div className="intelligence-grid">{researchProfiles.map((profile:any)=><article className="intelligence-card" key={profile.id}>
-              <div className="intelligence-top"><span className="intelligence-kind">{profile.kind}</span><span className="intelligence-confidence">{profile.matchLevel||((profile.relevanceScore??0)>=55?"Strong match":(profile.relevanceScore??0)>=25?"Potential match":"Weak match")} · {profile.relevanceScore??0}% · {profile.confidence}</span></div>
+            {researchProfiles.length>0 && <><div className="research-results-heading"><div><p className="eyebrow">PARTNER INTELLIGENCE</p><h2>{visibleResearchProfiles.length} of {researchProfiles.length} intelligence cards</h2><p>Ranked by Matchwork Fit Score against your current event brief. Scores measure evidence-backed suitability, not probability of acceptance.</p></div></div><div className="intelligence-toolbar"><label>Type<select value={profileTypeFilter} onChange={e=>setProfileTypeFilter(e.target.value)}><option>All types</option><option>Organisations</option><option>People</option><option>Other sources</option></select></label><label>Fit<select value={profileFitFilter} onChange={e=>setProfileFitFilter(e.target.value)}><option>Any fit</option><option>High fit</option><option>Possible fit</option><option>Low fit</option></select></label><label>Minimum score<select value={profileMinScore} onChange={e=>setProfileMinScore(e.target.value)}><option value="0">0+</option><option value="40">40+</option><option value="50">50+</option><option value="60">60+</option><option value="70">70+</option><option value="80">80+</option></select></label><label>Sort by<select value={profileSort} onChange={e=>setProfileSort(e.target.value)}><option>Best fit</option><option>Strongest evidence</option><option>Lowest fit</option><option>Name A–Z</option></select></label></div><div className="intelligence-grid">{visibleResearchProfiles.map((profile:any)=><article className="intelligence-card" key={profile.id}>
+              <div className="intelligence-top"><span className="intelligence-kind">{profile.kind}</span><span className="intelligence-confidence">{profile.fitAssessment.tier} · {profile.fitAssessment.score}/100 · {profile.confidence}</span></div><div className="fit-assessment"><strong>Matchwork Fit Score</strong><b>{profile.fitAssessment.score}/100</b><div className="fit-score-track"><i style={{width:profile.fitAssessment.score+"%"}} /></div><small>Sector {profile.fitAssessment.dimensions.sector} · Audience {profile.fitAssessment.dimensions.audience} · Role {profile.fitAssessment.dimensions.role} · Geography {profile.fitAssessment.dimensions.geography} · Evidence {profile.fitAssessment.dimensions.evidence} · Contact {profile.fitAssessment.dimensions.contact}</small><p>{profile.fitAssessment.reasons.join(" · ")}</p></div>
               <h3>{profile.name}</h3><div className="intelligence-domain">{profile.domain} · {profile.sources.length} source{profile.sources.length===1?"":"s"}</div>
               <section><h4>Overview</h4><p>{profile.overview}</p></section>
               <section><h4>Why it may be relevant</h4><p>{profile.relevance}</p>{profile.matchedTerms?.length>0&&<div className="intelligence-tags">{profile.matchedTerms.map((term:string)=><span key={term}>{term}</span>)}</div>}</section>
@@ -344,7 +393,7 @@ export default function Home() {
               <section><h4>Potential contribution</h4><div className="intelligence-tags">{profile.contributions.length?profile.contributions.map((tag:string)=><span key={tag}>{tag}</span>):<em>No specific contribution evidence found</em>}</div></section>
               <section><h4>Public contact route</h4><p>{profile.contactStatus}</p>{profile.contacts.map((contact:string)=><a className="intelligence-contact" key={contact} href={contact.startsWith("http")?contact:"mailto:"+contact} target={contact.startsWith("http")?"_blank":undefined} rel="noreferrer">{contact}</a>)}</section>
               <section className="intelligence-evidence"><h4>Evidence behind this card</h4>{profile.evidence.length?profile.evidence.map((claim:any,index:number)=><div className="intelligence-claim" key={claim.sourceUrl+index}><p>“{claim.text}”</p><a href={claim.sourceUrl} target="_blank" rel="noreferrer">Source: {claim.sourceTitle} ↗</a></div>):<p>No directly matching evidence sentences found. Review source pages manually.</p>}{profile.sources.map((source:any)=><a className="intelligence-source-link" key={source.url} href={source.url} target="_blank" rel="noreferrer">Open original source ↗</a>)}</section>
-              <div className="intelligence-actions"><button onClick={()=>saveResearchProfile(profile)}>＋ Add to Organisations</button><button onClick={()=>draftResearchOutreach(profile)}>✉ Draft outreach</button></div><div className="intelligence-footnote">Research lead, not a verified endorsement or confirmation of availability. Confirm current role and identity before outreach.</div>
+              <div className="intelligence-actions"><button onClick={()=>saveResearchProfile(profile)}>＋ Add to Organisations</button><button onClick={()=>draftResearchOutreach(profile)}>✉ Draft outreach</button></div><div className="intelligence-footnote">Fit score is an evidence-based estimate from the current event brief, not a probability of acceptance. Verify identity, claims and availability before outreach.</div>
             </article>)}</div></>}
             {researchResults.length>0 && researchProfiles.length===0 && <div className="research-results-grid">{researchResults.map((item:any)=><article className="research-result-card" key={item.url}><div className="research-result-top"><span className="research-domain">{item.domain}</span></div><h3>{item.title}</h3><p className="research-excerpt">{item.excerpt}</p><div className="research-result-actions"><button className="research-detail-button" onClick={()=>setResearchProfile(item)}>Source details</button><a href={item.url} target="_blank" rel="noreferrer">Open original source ↗</a></div></article>)}</div>}
             {researchMeta && !researchLoading && researchResults.length===0 && !researchError && <div className="research-empty">No source pages were returned. Try a broader query.</div>}
