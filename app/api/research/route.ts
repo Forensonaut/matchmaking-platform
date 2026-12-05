@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import { getAuthenticatedUser } from "@/lib/supabase/auth";
 export const runtime = "nodejs"; export const dynamic = "force-dynamic";
 type TavilyResult = { title?:string; url?:string; content?:string; score?:number; published_date?:string };
@@ -8,6 +9,22 @@ function relevance(title:string,content:string,query:string,roles:string[]){ con
 export async function POST(request:NextRequest){
  const user = await getAuthenticatedUser(request);
  if (!user) return NextResponse.json({error:"Sign in to use live research."},{status:401});
+ const token=request.headers.get("authorization")?.replace(/^Bearer\\s+/i,"")||"";
+ const supabaseUrl=process.env.NEXT_PUBLIC_SUPABASE_URL;
+ const anonKey=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+ if(!supabaseUrl||!anonKey) return NextResponse.json({error:"Workspace storage is not configured."},{status:503});
+ const db=createClient(supabaseUrl,anonKey,{global:{headers:{Authorization:"Bearer "+token}},auth:{persistSession:false,autoRefreshToken:false}});
+ const {data:workspaceRow,error:workspaceError}=await db.from("workspace_state").select("workspace").eq("user_id",user.id).maybeSingle();
+ if(workspaceError) return NextResponse.json({error:"Could not check your plan usage: "+workspaceError.message},{status:503});
+ const workspace=(workspaceRow?.workspace||{}) as Record<string,any>;
+ const planTier=workspace.planTier==="Premium"?"Premium":"Free";
+ const month=new Date().toISOString().slice(0,7);
+ const previous=workspace.researchUsage?.month===month?Number(workspace.researchUsage?.count)||0:0;
+ const limit=planTier==="Premium"?30:5;
+ if(previous>=limit) return NextResponse.json({error:"You have used all "+limit+" "+planTier+" research searches for this month."},{status:429});
+ const nextWorkspace={...workspace,researchUsage:{month,count:previous+1}};
+ const {error:usageError}=await db.from("workspace_state").upsert({user_id:user.id,workspace:nextWorkspace,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+ if(usageError) return NextResponse.json({error:"Could not save research usage: "+usageError.message},{status:503});
  const key=process.env.TAVILY_API_KEY; if(!key)return NextResponse.json({error:"Tavily is not configured. Add TAVILY_API_KEY to .env.local and your deployment environment."},{status:503});
  let body:{query?:string;scope?:"worldwide";roles?:string[];depth?:"basic"|"advanced"}; try{body=await request.json();}catch{return NextResponse.json({error:"Invalid request body."},{status:400});}
  const query=String(body.query||"").trim(); if(query.length<8)return NextResponse.json({error:"Enter a more specific research brief (at least 8 characters)."},{status:400});
@@ -16,6 +33,6 @@ export async function POST(request:NextRequest){
  try{
   const responses=await Promise.all(searches.map(async q=>{const response=await fetch("https://api.tavily.com/search",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({query:q.slice(0,400),search_depth:body.depth==="advanced"?"advanced":"basic",max_results:8,include_answer:false,include_raw_content:false,include_favicon:true}),cache:"no-store"});if(!response.ok){const detail=await response.text();throw new Error(response.status===401?"Tavily rejected the API key. Check TAVILY_API_KEY.":response.status===429?"Tavily rate limit or credit limit reached. Try again later.":"Tavily search failed ("+response.status+"): "+detail.slice(0,180));}return response.json() as Promise<{results?:TavilyResult[]}>;}));
   const seen=new Set<string>(); const results=responses.flatMap(r=>r.results||[]).filter(item=>{if(!item.url)return false;try{const u=new URL(item.url);if(!["http:","https:"].includes(u.protocol))return false;const canonical=u.hostname.replace(/^www\./,"")+u.pathname.replace(/\/$/,"");if(seen.has(canonical))return false;seen.add(canonical);return true;}catch{return false;}}).map(item=>{const fit=relevance(item.title||"",item.content||"",query,roles);return {title:item.title||item.url,url:item.url,excerpt:item.content||"",tavilyScore:item.score??null,score:fit.score,matchLevel:fit.score>=55?"Strong match":fit.score>=25?"Potential match":"Weak match",matchedTerms:fit.matchedTerms,termCoverage:fit.coverage,publishedDate:item.published_date||null,domain:(()=>{try{return new URL(item.url!).hostname.replace(/^www\./,"");}catch{return "";}})()};}).sort((a,b)=>b.score-a.score||(b.tavilyScore||0)-(a.tavilyScore||0));
-  const strong=results.filter(x=>x.score>=35).length; return NextResponse.json({query,results,searchedAt:new Date().toISOString(),searchCount:searches.length,resultCount:results.length,ranking:{method:"Brief-term coverage with exact-phrase boost, then Tavily score as a tie-breaker",strongMatches:strong,weakMatches:results.length-strong}});
+  const strong=results.filter(x=>x.score>=35).length; return NextResponse.json({query,results,searchedAt:new Date().toISOString(),searchCount:searches.length,resultCount:results.length,usage:{month,count:previous+1,limit,planTier},ranking:{method:"Brief-term coverage with exact-phrase boost, then Tavily score as a tie-breaker",strongMatches:strong,weakMatches:results.length-strong}});
  }catch(error){return NextResponse.json({error:error instanceof Error?error.message:"Research search failed."},{status:502});}
 }
