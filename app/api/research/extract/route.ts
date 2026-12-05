@@ -15,38 +15,30 @@ function makeSummary(text:string,brief:string) { const ss=sentences(text).filter
 async function generateAiSummary(text:string,brief:string,title:string) {
  const key=process.env.GEMINI_API_KEY;
  if(!key) return null;
- const prompt="Write a concise, factual overview of this source for a partnership-intelligence product. Use no more than 45 words. Explain what the organisation, person, document or webpage is and include only facts relevant to the user's event brief. Ignore navigation, OCR debris, cookie text, unrelated links and boilerplate. Do not infer sponsorship willingness, partnership history, identity, contact validity or unsupported claims. If the source is irrelevant, say so briefly. Return only the overview.\n\nEvent brief: "+brief+"\nSource title: "+title+"\nSource text:\n"+text.slice(0,14000);
- let available:string[]=[];
- const listResponse=await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100",{headers:{"x-goog-api-key":key},cache:"no-store"});
- if(listResponse.ok) {
-  const listing=await listResponse.json();
-  available=(listing.models||[]).filter((m:any)=>(m.supportedGenerationMethods||[]).includes("generateContent")).map((m:any)=>String(m.name||"").replace(/^models\//,""));
- } else {
-  const detail=(await listResponse.text()).slice(0,180);
-  if(listResponse.status===401||listResponse.status===403) throw new Error("Gemini rejected GEMINI_API_KEY. Create a Gemini Developer API key in Google AI Studio and check that the Generative Language API is enabled.");
-  if(listResponse.status===429) throw new Error("Gemini model discovery hit a quota limit. Check the Google AI Studio quota for this key.");
-  throw new Error("Gemini could not list models ("+listResponse.status+"): "+detail);
- }
- const preferred=["gemini-2.5-flash","gemini-2.5-flash-lite","gemini-2.0-flash","gemini-2.0-flash-lite"];
- const candidates=preferred.filter(m=>available.includes(m));
- if(!candidates.length) throw new Error("This Gemini API key has no supported Flash model available. Check the models listed for this key in Google AI Studio and enable the Gemini Developer API.");
+ const prompt="Write a concise, factual overview of this source for a partnership-intelligence product. Use no more than 45 words. Explain what the organisation, person, document or webpage is and include only facts relevant to the user's event brief. Ignore navigation, OCR debris, cookie text, unrelated links and boilerplate. Do not infer sponsorship willingness, partnership history, identity, contact validity or unsupported claims. If the source is irrelevant, say so briefly. Return only the overview.\\n\\nEvent brief: "+brief+"\\nSource title: "+title+"\\nSource text:\\n"+text.slice(0,10000);
+ const models=["gemini-2.5-flash","gemini-2.5-flash-lite","gemini-2.0-flash"];
  let lastError="Gemini returned no summary text.";
- for(const model of candidates) {
-  const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:120}}),cache:"no-store"});
+ for(const model of models) {
+  const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{
+   method:"POST",
+   headers:{"Content-Type":"application/json","x-goog-api-key":key},
+   body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:120}}),
+   cache:"no-store"
+  });
   if(response.ok) {
    const payload=await response.json();
-   const summary=payload.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||"").join(" ").trim();
+   const summary=payload.candidates?.[0]?.content?.parts?.map((part:any)=>part.text||"").join(" ").trim();
    if(summary) return limitSummary(summary,45);
-   lastError=model+" returned no summary text.";
+   lastError=model+" returned an empty response.";
    continue;
   }
   const detail=await response.text();
-  if(response.status===404) { lastError=model+" was listed but returned 404. It may not be enabled for this key."; continue; }
-  if(response.status===401||response.status===403) throw new Error("Gemini rejected the API key or permissions. Replace GEMINI_API_KEY with a valid Google AI Studio Gemini Developer API key.");
-  if(response.status===429) throw new Error("Gemini quota or rate limit reached. Check the Google AI Studio quota and billing settings for this key.");
-  throw new Error("Gemini summary request failed ("+response.status+"): "+detail.slice(0,180));
+  if(response.status===404) { lastError=model+" is unavailable for this API key; trying the next model."; continue; }
+  if(response.status===401||response.status===403) throw new Error("Gemini rejected the configured key or its API permissions (HTTP "+response.status+"). The key must be a Gemini Developer API key with the Generative Language API enabled.");
+  if(response.status===429) throw new Error("Gemini rate limit or quota reached (HTTP 429). Check the project's quota; the source extract will use its short fallback summary.");
+  lastError="Gemini "+model+" failed (HTTP "+response.status+"): "+detail.slice(0,160);
  }
- throw new Error(lastError+" Try creating a new Gemini Developer API key in Google AI Studio.");
+ throw new Error(lastError);
 }
 function evidenceExcerpt(value:string,maxWords=18) { const cleaned=clean(value).replace(/https?:\/\/\S+/g,"[link]").replace(/\s*#\s*/g," ").replace(/\s+/g," ").trim(); const words=cleaned.split(" "); return words.length>maxWords?words.slice(0,maxWords).join(" ")+"…":cleaned; }
 function relevantEvidence(text:string,brief:string) { const tokens=[...new Set(brief.toLowerCase().split(/[^a-z0-9+#]+/).filter(x=>x.length>4))].slice(0,60); return sentences(text).map((s,i)=>({text:s,index:i,score:tokens.reduce((n,t)=>n+(s.toLowerCase().includes(t)?1:0),0)})).filter(x=>x.score>0&&!/(cookie|privacy policy|subscribe|all rights reserved|skip to content|javascript)/i.test(x.text)).sort((a,b)=>b.score-a.score).slice(0,2).map(x=>({...x,text:evidenceExcerpt(x.text)})); }
