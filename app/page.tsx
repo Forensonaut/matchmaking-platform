@@ -282,7 +282,7 @@ export default function Home() {
   if (!supabase) {
     return <main className="auth-screen"><section className="auth-card"><Mark>m</Mark><p className="eyebrow">MATCHWORK SETUP</p><h1>Connect your Supabase project.</h1><p>Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env.local, then restart the development server.</p><p className="auth-help">The same variables must be configured in your Vercel project before deployment.</p></section></main>;
   }
-  if (authLoading || (authUser && workspaceLoading)) {
+  if (authLoading || (authUser && (workspaceLoading || (!hydrated && !syncError)))) {
     return <main className="auth-screen"><section className="auth-card"><Mark>m</Mark><h1>{authLoading ? "Checking your session…" : "Loading your workspace…"}</h1><p>Your Matchwork data is stored in Supabase.</p></section></main>;
   }
   if (!authUser) {
