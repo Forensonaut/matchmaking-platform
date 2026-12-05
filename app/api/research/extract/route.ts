@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getAuthenticatedUser } from "@/lib/supabase/auth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 type SourceInput = { url: string; title?: string; score?:number; matchLevel?:string; matchedTerms?:string[]; excerpt?:string };
@@ -12,6 +13,8 @@ function classify(title:string,text:string):"Person"|"Organisation"|"Source" { c
 function makeSummary(text:string,brief:string) { const ss=sentences(text).slice(0,80); const tokens=[...new Set(brief.toLowerCase().split(/[^a-z0-9+#]+/).filter(x=>x.length>3))].slice(0,60); const ranked=ss.map((s,i)=>({s,i,score:tokens.reduce((n,t)=>n+(s.toLowerCase().includes(t)?1:0),0)})).sort((a,b)=>b.score-a.score||a.i-b.i); return ranked.slice(0,3).sort((a,b)=>a.i-b.i).map(x=>x.s).join(" ") || ss.slice(0,2).join(" "); }
 function relevantEvidence(text:string,brief:string) { const tokens=[...new Set(brief.toLowerCase().split(/[^a-z0-9+#]+/).filter(x=>x.length>4))].slice(0,60); return sentences(text).map((s,i)=>({text:s,index:i,score:tokens.reduce((n,t)=>n+(s.toLowerCase().includes(t)?1:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,3); }
 export async function POST(request:NextRequest) {
+ const user = await getAuthenticatedUser(request);
+ if (!user) return NextResponse.json({error:"Sign in to extract research."},{status:401});
  const key=process.env.TAVILY_API_KEY;
  if(!key) return NextResponse.json({error:"Tavily is not configured. Add TAVILY_API_KEY to .env.local."},{status:503});
  let body:{sources?:SourceInput[];brief?:string};
