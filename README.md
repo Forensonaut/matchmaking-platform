@@ -35,7 +35,7 @@ Open http://localhost:3000.
 - [ ] Per-user search quotas and usage metering
 - [ ] Outreach and response tracking
 
-All eleven seeded profiles are fictional synthetic demo data, not real organisations. Users can add further local demo records from the directory. Scores are heuristic estimates, not a trained AI model. They do not establish availability or willingness to partner.
+All eleven seeded profiles are fictional synthetic demo data, not real organisations. Users can add further demo records; user-created and researched profiles are saved to that user's Supabase workspace. Scores are heuristic estimates, not a trained AI model. They do not establish availability or willingness to partner.
 
 ## Current interaction limits
 The signed-in workspace is saved to Supabase and syncs across browsers/devices for the same account. Fit feedback applies a small heuristic ranking adjustment; it is not model training. Outreach drafts are never sent automatically. The current persistence layer stores one JSONB workspace document per user; it is not yet a normalised multi-user CRM with shared team workspaces.
@@ -72,7 +72,7 @@ The Research workspace runs live, on-demand web searches through Tavily. It does
 3. Set `TAVILY_API_KEY=your_key` in `.env.local`. Keep this key server-side; never use a `NEXT_PUBLIC_` prefix or commit the secret.
 4. Restart the Next.js development server and open the **Research** workspace.
 
-Each research request runs several complementary Tavily searches, de-duplicates source URLs, and returns source links, excerpts, relevance scores and available publication dates. Open original sources to verify identities, roles and contact routes. The current version presents source results; it does not yet automatically create verified person/organisation dossiers, extract email addresses, or send outreach.
+Each research request runs several complementary Tavily searches, de-duplicates source URLs, and returns source links, excerpts, relevance scores and available publication dates. Open original sources to verify identities, roles and contact routes. The current version can extract source-derived research cards and detect public contact details in extracted text, but it does not establish identity or verify contacts. Outreach remains an editable draft and is never sent automatically.
 
 The API route is `app/api/research/route.ts`. It uses Tavily's REST Search endpoint directly and keeps the API key on the server. Search is dynamic and uncached. Tavily's own API coverage, indexing, quotas and site access restrictions apply.
 
