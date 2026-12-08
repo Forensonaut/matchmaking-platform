@@ -8,8 +8,10 @@ create table if not exists public.billing_accounts (
  trial_used boolean not null default false,
  cancel_at_period_end boolean not null default false,
  checkout_nonce uuid,
- checkout_started_at timestamptz
+ checkout_started_at timestamptz,
+ synced_at timestamptz
 );
+alter table public.billing_accounts add column if not exists synced_at timestamptz;
 alter table public.billing_accounts enable row level security;
 revoke all on public.billing_accounts from anon, authenticated;
 grant select, insert, update, delete on public.billing_accounts to service_role;
@@ -66,7 +68,13 @@ begin
  if jsonb_typeof(new_items)<>'array' then raise exception 'Invalid saved prospect list'; end if;
  if exists(select 1 from public.billing_accounts where user_id=new.user_id and status in ('active','trialing') and entitled_until>now()) then return new; end if;
  if jsonb_array_length(new_items)<=25 then return new; end if;
- if tg_op='UPDATE' then old_items:=coalesce(old.workspace->'customOrgs','[]'::jsonb); end if;
+ if tg_op='UPDATE' then
+  old_items:=coalesce(old.workspace->'customOrgs','[]'::jsonb);
+ else
+  -- PostgREST upserts run BEFORE INSERT even when a row already exists.
+  select coalesce(workspace->'customOrgs','[]'::jsonb) into old_items from public.workspace_state where user_id=new.user_id;
+  old_items:=coalesce(old_items,'[]'::jsonb);
+ end if;
  if jsonb_typeof(old_items)<>'array' then old_items:='[]'::jsonb; end if;
  if exists(select 1 from jsonb_array_elements(new_items) n where n->>'id' is null or not exists(select 1 from jsonb_array_elements(old_items) o where o->>'id'=n->>'id'))
  or jsonb_array_length(new_items)>jsonb_array_length(old_items) then
@@ -78,3 +86,19 @@ revoke all on function public.enforce_workspace_prospect_limit() from public, an
 drop trigger if exists enforce_workspace_prospect_limit on public.workspace_state;
 create trigger enforce_workspace_prospect_limit before insert or update on public.workspace_state
 for each row execute function public.enforce_workspace_prospect_limit();
+
+-- Reconcile fresh Stripe snapshots in request order and keep trial usage sticky.
+create or replace function public.sync_billing_snapshot(p_user_id uuid,p_snapshot jsonb,p_started_at timestamptz)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+ update public.billing_accounts set
+  status=coalesce(p_snapshot->>'status','free'),
+  entitled_until=(p_snapshot->>'entitled_until')::timestamptz,
+  stripe_subscription_id=p_snapshot->>'stripe_subscription_id',
+  trial_used=trial_used or coalesce((p_snapshot->>'trial_used')::boolean,false),
+  cancel_at_period_end=coalesce((p_snapshot->>'cancel_at_period_end')::boolean,false),
+  synced_at=p_started_at
+ where user_id=p_user_id and (synced_at is null or synced_at<=p_started_at);
+end; $$;
+revoke all on function public.sync_billing_snapshot(uuid,jsonb,timestamptz) from public, anon, authenticated;
+grant execute on function public.sync_billing_snapshot(uuid,jsonb,timestamptz) to service_role;

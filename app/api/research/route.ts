@@ -4,6 +4,7 @@ import { getAuthenticatedUser } from "@/lib/supabase/auth";
 import { normalizeResearchResponse } from "@/lib/research";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
 const prompt = `You are a partnership discovery agent responsible for retrieving real, relevant organisations and individual professionals whom event teams can approach for potential collaborations, including sponsorships, judging, mentoring, speaking engagements and other partnerships.

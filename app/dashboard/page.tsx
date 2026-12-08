@@ -134,6 +134,7 @@ export default function Home() {
   const [contactNotes, setContactNotes] = useState<Record<string,string>>({});
   const [followUps, setFollowUps] = useState<Record<string,string>>({});
   const researchBusy = useRef(false);
+  const activeAccount = useRef<string|null>(null);
   const [showNotifications, setShowNotifications] = useState(false);
   const [researchQuery, setResearchQuery] = useState("");
   const [researchLoading, setResearchLoading] = useState(false);
@@ -151,10 +152,12 @@ export default function Home() {
     supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return;
       if (error) setAuthError(error.message);
+      activeAccount.current=data.session?.user?.id??null;
       setAuthUser(data.session?.user ?? null);
       setAuthLoading(false);
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      activeAccount.current=session?.user?.id??null;
       setAuthUser(session?.user ?? null);
       if (!session?.user) setHydrated(false);
     });
@@ -288,7 +291,8 @@ export default function Home() {
     { label: "Overview", icon: "◫" }, { label: "AI mode", icon: "✦", hint: "AI" }, { label: "Research", icon: "⌕", hint: "LIVE" }, { label: "Discover", icon: "⌕" }, { label: "Organisations", icon: "▦" }, { label: "Pipeline", icon: "⇢", hint: String(pipeline.length) }, { label: "Event brief", icon: "▤" }, { label: "Settings", icon: "⚙" }
   ];
   async function runResearch(searchText = researchQuery, mode = "standard") {
-    if (researchBusy.current) return;
+    if (researchBusy.current || !authUser) return;
+    const accountId=authUser.id;
     const month=new Date().toISOString().slice(0,7);
     if (!searchText.trim()&&![brief.name,brief.description,brief.sector,brief.audience,brief.location,brief.goals].some(value=>value.trim())) {
       setResearchError("Complete your event criteria before searching.");
@@ -310,6 +314,7 @@ export default function Home() {
           : "The research server returned an unreadable response.");
       }
       if (!response.ok) throw new Error(data.error || "Research request failed (HTTP " + response.status + ").");
+      if(activeAccount.current!==accountId)return;
       const candidates=data.candidates||[];
       setResearchProfiles(candidates.map(toResearchProfile));
       setResearchMeta({
@@ -320,12 +325,12 @@ export default function Home() {
       });
       // Usage is refreshed from the protected counter in finally.
       setScreen("Research");
-    } catch (error) { setResearchError(error instanceof Error ? error.message : "Research request failed."); }
+    } catch (error) { if(activeAccount.current===accountId)setResearchError(error instanceof Error ? error.message : "Research request failed."); }
     finally {
       try {
         if(supabase && authUser) {
           const {data,error}=await supabase.from("research_usage").select("attempts").eq("user_id",authUser.id).eq("month",month).maybeSingle();
-          if(!error) setResearchUsage({month,count:data?.attempts ?? 0});
+          if(!error && activeAccount.current===accountId) setResearchUsage({month,count:data?.attempts ?? 0});
         }
       } finally { researchBusy.current=false; setResearchLoading(false); }
     }
@@ -435,7 +440,7 @@ export default function Home() {
         <a href="/" className="brand-lockup"><Mark>m</Mark><span><strong>matchwork</strong><small>PARTNERSHIP INTELLIGENCE</small></span></a>
         <button type="button" className="workspace-switch" onClick={()=>go("Settings")} aria-label="Edit workspace name"><span className="workspace-avatar">{workspaceName.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"W"}</span><span><strong>{workspaceName}</strong><small>Private workspace · Edit in Settings</small></span><span className="switch-chevron">⌄</span></button>
         <p className="nav-caption">WORKSPACE</p>
-        <nav className="side-nav">{nav.map(item => <button key={item.label} onClick={() => go(item.label)} className={screen === item.label ? "nav-item active" : "nav-item"}><span className="nav-icon">{item.icon}</span><span>{item.label}</span>{item.hint && <em>{item.hint}</em>}</button>)}</nav>
+        <nav className="side-nav">{nav.map(item => <button key={item.label} onClick={() => go(item.label)} aria-label={item.label} title={item.label} aria-current={screen===item.label?"page":undefined} className={screen === item.label ? "nav-item active" : "nav-item"}><span className="nav-icon">{item.icon}</span><span>{item.label}</span>{item.hint && <em>{item.hint}</em>}</button>)}</nav>
         <div className="sidebar-bottom">
           <div className="help-card"><span className="help-spark">✳</span><strong>Make better introductions.</strong><p>Great partnerships start with the right context.</p><button onClick={() => go("Event brief")}>Improve your brief ↗</button></div>
           <button onClick={()=>go("Settings")} className={screen === "Settings" ? "nav-item active" : "nav-item"}><span className="nav-icon">⚙</span><span>Settings</span></button>
@@ -448,7 +453,7 @@ export default function Home() {
         <div className="content-area mw-section-enter" key={screen}>
           {syncError && <div className="research-error" role="alert">{syncError}</div>}
           {screen === "Overview" && <>
-            <div className="mw-command"><div className="mw-command-copy"><span>✦ MATCHWORK INTELLIGENCE</span><h2>Who do you want to connect with?</h2><p>Give AI mode a real partnership goal, then review cited leads and save the ones worth pursuing.</p><Button onClick={()=>go("AI mode")}>Explore AI mode ↗</Button></div><div className="mw-command-orbit" aria-hidden="true"><i/><i/><i/><b>✦</b></div></div>
+            <div className="mw-command"><div className="mw-command-copy"><span>✦ MATCHWORK INTELLIGENCE</span><h2>Who do you want to connect with?</h2><p>Give AI mode a real partnership goal, then review cited leads and save the ones worth pursuing.</p><Button onClick={()=>go("AI mode")}>Explore AI mode ↗</Button><button className="mw-command-plan" onClick={()=>go("Settings")}>{planTier==="Premium"?"Premium · Manage plan":"Free plan · Explore Premium"} ↗</button></div><div className="mw-command-orbit" aria-hidden="true"><i/><i/><i/><b>✦</b></div></div>
             <div className="mw-quick-grid">{[{label:"Set up your event",desc:"Define what a great partner looks like.",screen:"Event brief"},{label:"Find new prospects",desc:"Research beyond your existing contacts.",screen:"Discover"},{label:"Manage follow-ups",desc:dueFollowUps+" follow-ups due",screen:"Pipeline"}].map(item=><button key={item.label} className="mw-quick" onClick={()=>go(item.screen as Screen)}><strong>{item.label} ↗</strong><span>{item.desc}</span></button>)}</div>
             <div className="page-heading"><div><p className="eyebrow">{new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).toUpperCase()} <span>•</span> YOUR WORKSPACE</p><h1>Your partnership workspace.</h1><p className="subheading">Here’s what’s happening with your partnerships.</p></div><Button onClick={() => go("Event brief")}>＋ Create event brief</Button></div>
             <section className="event-banner"><div className="event-banner-copy"><span className="banner-kicker">ACTIVE EVENT <i/> IN PLANNING</span><h2>{brief.name || "Start with an event brief"}</h2><p>{brief.description || "Describe your event and the partners you need to begin live research."}</p><div className="banner-meta"><span>⌖ {brief.location || "Location not set"}</span><span>♧ {brief.audience || "Audience not set"}</span></div><Button variant="secondary" onClick={() => go("Event brief")}>Edit event brief ↗</Button></div><div className="banner-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="orbit-core">m</div><span className="orbit-node node-one">N</span><span className="orbit-node node-two">G</span><span className="orbit-node node-three">F</span><span className="orbit-node node-four">D</span></div></section>

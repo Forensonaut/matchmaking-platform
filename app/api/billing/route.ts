@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/supabase/auth";
 import { billingConfigured, billingRow, isPremium, syncCustomer, createCheckout, stripe, appUrl } from "@/lib/billing";
 export const runtime="nodejs";
+export const maxDuration=60;
 export const dynamic="force-dynamic";
 export async function GET(req:NextRequest) {
   const user=await getAuthenticatedUser(req);

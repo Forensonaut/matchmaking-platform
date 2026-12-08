@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validStripeSignature, syncCustomer } from "@/lib/billing";
 export const runtime="nodejs";
+export const maxDuration=60;
 export async function POST(req:NextRequest) {
   const secret=process.env.STRIPE_WEBHOOK_SECRET;
   if(!secret)return NextResponse.json({error:"Webhook unavailable."},{status:503});

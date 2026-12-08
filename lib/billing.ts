@@ -60,6 +60,7 @@ export async function syncCustomer(customerId:string) {
   const {data:row,error}=await db.from("billing_accounts").select("*").eq("stripe_customer_id",customerId).maybeSingle();
   if(error)throw new Error("Billing storage unavailable.");
   if(!row)return null;
+  const startedAt=new Date().toISOString();
   const list=await stripe("subscriptions?"+new URLSearchParams({customer:customerId,status:"all",limit:"100"}));
   const subs=Array.isArray(list.data)?list.data:[];
   const price=process.env.STRIPE_PRICE_ID;
@@ -70,9 +71,9 @@ export async function syncCustomer(customerId:string) {
   const status=current?.status||"free";
   const end=current?periodEnd(current):0;
   const fields={status,entitled_until:end>0?new Date(end*1000).toISOString():null,stripe_subscription_id:current?.id||null,trial_used:Boolean(row.trial_used||relevant.length||list.has_more),cancel_at_period_end:Boolean(current?.cancel_at_period_end)};
-  const {data,error:writeError}=await db.from("billing_accounts").update(fields).eq("user_id",row.user_id).select("*").single();
+  const {error:writeError}=await db.rpc("sync_billing_snapshot",{p_user_id:row.user_id,p_snapshot:fields,p_started_at:startedAt});
   if(writeError)throw new Error("Billing state could not be saved.");
-  return data;
+  return billingRow(row.user_id);
 }
 export async function createCheckout(uid:string,email?:string) {
   const priceId=process.env.STRIPE_PRICE_ID!;

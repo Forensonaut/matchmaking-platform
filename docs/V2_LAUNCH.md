@@ -25,4 +25,4 @@ Trial is one per billing account, ending three calendar months from checkout res
 - Stripe test checkout, cancellation, portal, failed payment and signed webhook replay.
 - Confirm build and deployment logs and scan for secrets before merging.
 
-No production migrations or provider configuration are applied automatically. Do not publish until tests and integrations pass.
+No production migrations or provider configuration are applied automatically. Do not publish until tests and integrations pass. The latest migration includes the prospect-cap trigger and billing snapshot reconciliation; rerun the whole idempotent file if an earlier v2 draft was applied.
