@@ -104,7 +104,9 @@ export default function Home() {
   const [showPrivacyInfo, setShowPrivacyInfo] = useState(false);
   const [planTier, setPlanTier] = useState<"Free" | "Premium">("Free");
   const [workspaceName, setWorkspaceName] = useState("Personal workspace");
-  const [trialSelected, setTrialSelected] = useState(false);
+  const [billing,setBilling]=useState<{configured:boolean;status:string;trialUsed:boolean;entitledUntil:string|null;cancelAtPeriodEnd:boolean;hasCustomer?:boolean}|null>(null);
+  const [billingBusy,setBillingBusy]=useState(false);
+  const [billingError,setBillingError]=useState("");
   const [researchUsage, setResearchUsage] = useState<{month:string;count:number}>({month:new Date().toISOString().slice(0,7),count:0});
   const [screen, setScreen] = useState<Screen>("Overview");
   const [aiPrompt,setAiPrompt]=useState("");
@@ -165,7 +167,7 @@ export default function Home() {
       supabase.auth.updateUser({data:{privacy_consent:true,privacy_consent_at:new Date().toISOString(),privacy_consent_version:"2026-12-05"}}).then(({error})=>{ if(error) setAuthError("Consent could not be recorded to your account: "+error.message); else window.localStorage.removeItem("matchwork_privacy_consent_pending"); });
     }
     let active = true;
-    setBrief(initial); setSaved([]); setStages({}); setFeedbackReasons({}); setCustomOrgs([]); setContactNotes({}); setFollowUps({}); setPlanTier("Free"); setTrialSelected(false); setSelected(null); setResearchProfiles([]); setResearchMeta(null); setResearchError("");
+    setBrief(initial); setSaved([]); setStages({}); setFeedbackReasons({}); setCustomOrgs([]); setContactNotes({}); setFollowUps({}); setPlanTier("Free");  setSelected(null); setResearchProfiles([]); setResearchMeta(null); setResearchError("");
     setWorkspaceLoading(true);
     setSyncError("");
     setHydrated(false);
@@ -186,8 +188,8 @@ export default function Home() {
         if (workspace.stages && typeof workspace.stages === "object") setStages(Object.fromEntries(Object.entries(workspace.stages as Record<string, Stage>).filter(([id])=>!demoIds.has(id))) as Record<string, Stage>);
         if (workspace.feedback) setFeedbackReasons(workspace.feedback);
         if (Array.isArray(workspace.customOrgs)) setCustomOrgs(workspace.customOrgs.filter((o:any)=>!new Set(["Northstar Cloud","GreenGrid Energy","Founders Network","Orbit Foundry","BrightPath Learning","Northern Makers Guild","Responsible AI Lab","Impact Collective","Pixel Studio","Data for Good","Civic Futures"]).has(String(o?.name||""))));
-        if (workspace.planTier === "Free" || workspace.planTier === "Premium") setPlanTier(workspace.planTier);
-        if (typeof workspace.trialSelected === "boolean") setTrialSelected(workspace.trialSelected);
+        
+        
         // Research usage is loaded from a separate protected counter.
         if (workspace.contactNotes) setContactNotes(workspace.contactNotes);
         if (workspace.followUps && typeof workspace.followUps === "object") setFollowUps(workspace.followUps);
@@ -200,7 +202,7 @@ export default function Home() {
 
   useEffect(() => {
     if (!supabase || !authUser || !hydrated) return;
-    const workspace = { brief, saved, stages, feedback: feedbackReasons, customOrgs, contactNotes, followUps, planTier, trialSelected, workspaceName };
+    const workspace = { brief, saved, stages, feedback: feedbackReasons, customOrgs, contactNotes, followUps, workspaceName };
     const timeout = window.setTimeout(async () => {
       const { error } = await supabase.from("workspace_state").upsert(
         { user_id: authUser.id, workspace, updated_at: new Date().toISOString() },
@@ -210,7 +212,7 @@ export default function Home() {
       else setSyncError("");
     }, 700);
     return () => window.clearTimeout(timeout);
-  }, [supabase, authUser, hydrated, brief, saved, stages, feedbackReasons, customOrgs, contactNotes, followUps, planTier, trialSelected, workspaceName]);
+  }, [supabase, authUser, hydrated, brief, saved, stages, feedbackReasons, customOrgs, contactNotes, followUps, workspaceName]);
 
   async function signInWithGoogle() {
     if (!supabase) return;
@@ -263,6 +265,25 @@ export default function Home() {
     });
     return () => { active = false; };
   }, [supabase, authUser?.id]);
+  useEffect(()=>{
+    if(!supabase||!authUser)return;
+    let active=true;
+    setBilling(null);setPlanTier("Free");setBillingError("");
+    async function refreshBilling(){
+      try{
+        const {data}=await supabase!.auth.getSession();
+        if(!data.session)return;
+        const response=await fetch("/api/billing",{headers:{Authorization:"Bearer "+data.session.access_token},cache:"no-store"});
+        const result=await response.json();
+        if(!response.ok)throw new Error(result.error||"Billing unavailable.");
+        if(active){setBilling(result);setPlanTier(result.plan==="Premium"?"Premium":"Free");if(new URLSearchParams(window.location.search).has("billing")){setScreen("Settings");window.history.replaceState(null,"",window.location.pathname);}}
+      }catch(e){if(active)setBillingError(e instanceof Error?e.message:"Billing unavailable.");}
+    }
+    void refreshBilling();
+    const refresh=()=>{void refreshBilling();};
+    window.addEventListener("focus",refresh);
+    return ()=>{active=false;window.removeEventListener("focus",refresh);};
+  },[supabase,authUser?.id]);
   const nav: { label: Screen; icon: string; hint?: string }[] = [
     { label: "Overview", icon: "◫" }, { label: "AI mode", icon: "✦", hint: "AI" }, { label: "Research", icon: "⌕", hint: "LIVE" }, { label: "Discover", icon: "⌕" }, { label: "Organisations", icon: "▦" }, { label: "Pipeline", icon: "⇢", hint: String(pipeline.length) }, { label: "Event brief", icon: "▤" }, { label: "Settings", icon: "⚙" }
   ];
@@ -338,13 +359,18 @@ export default function Home() {
     setDraftMessage(message);
     setComposerOrg("research-outreach");
   }
-const premiumInterestUrl = process.env.NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL || "https://forms.gle/hVQ1kU5ZV84KAy8j7";
-  function openPremiumInterest(startTrial = false) {
-    if (startTrial) setTrialSelected(true);
-    setPlanTier("Premium");
-    if (!premiumInterestUrl) { notify("Add NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL in Vercel to enable the Premium interest form."); return; }
-    window.open(premiumInterestUrl, "_blank", "noopener,noreferrer");
-    notify("Premium interest form opened — no payment will be taken.");
+  async function openBilling(action:"checkout"|"portal") {
+    if(!supabase||billingBusy)return;
+    setBillingBusy(true);setBillingError("");
+    try {
+      const {data}=await supabase.auth.getSession();
+      if(!data.session)throw new Error("Sign in again.");
+      const response=await fetch("/api/billing",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token},body:JSON.stringify({action})});
+      const result=await response.json();
+      if(!response.ok||!result.url)throw new Error(result.error||"Billing link unavailable.");
+      window.location.assign(result.url);
+    }catch(e){setBillingError(e instanceof Error?e.message:"Billing unavailable.");}
+    finally{setBillingBusy(false);}
   }
   function update(key: keyof EventBrief, value: string) { setBrief(current => ({ ...current, [key]: value })); }
   function save(id: string) { setSaved(current => current.includes(id) ? current.filter(x => x !== id) : [...current, id]); }
@@ -381,6 +407,7 @@ const premiumInterestUrl = process.env.NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL || 
     notify("Demo workspace reset");
   }
   function exportPipeline() {
+    if(planTier!=="Premium"){notify("CSV export is included in Premium.");go("Settings");return;}
     const rows = [["Prospect","Category","Support","Pipeline stage","Estimated fit","Follow-up date","Contact notes","Source"], ...pipeline.map(o => [o.name,o.type,o.support,stages[o.id],String(rankedOrgs.find(x=>x.id===o.id)?.fit ?? o.fit),followUps[o.id]||"",contactNotes[o.id]||"",o.website||""])];
     const csv = rows.map(row => row.map(csvCell).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8;"}));
@@ -411,7 +438,7 @@ const premiumInterestUrl = process.env.NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL || 
         <div className="sidebar-bottom">
           <div className="help-card"><span className="help-spark">✳</span><strong>Make better introductions.</strong><p>Great partnerships start with the right context.</p><button onClick={() => go("Event brief")}>Improve your brief ↗</button></div>
           <button onClick={()=>go("Settings")} className={screen === "Settings" ? "nav-item active" : "nav-item"}><span className="nav-icon">⚙</span><span>Settings</span></button>
-          <div className="user-row"><span className="user-avatar">{(authUser.email||"U").slice(0,1).toUpperCase()}</span><span><strong>{authUser.email||authUser.phone||"Your workspace"}</strong><small>{planTier} preview</small></span><span className="switch-chevron">•••</span></div>
+          <div className="user-row"><span className="user-avatar">{(authUser.email||"U").slice(0,1).toUpperCase()}</span><span><strong>{authUser.email||authUser.phone||"Your workspace"}</strong><small>{planTier} plan</small></span><span className="switch-chevron">•••</span></div>
         </div>
       </aside>
 
@@ -491,16 +518,14 @@ const premiumInterestUrl = process.env.NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL || 
           </>}
 
           {screen === "Settings" && <>
-            <div className="page-heading"><div><p className="eyebrow">ACCOUNT & PREFERENCES</p><h1>Settings.</h1><p className="subheading">Manage your workspace, privacy and demonstration plan.</p></div><span className="saved-indicator">{planTier} plan selected</span></div>
+            <div className="page-heading"><div><p className="eyebrow">ACCOUNT & PREFERENCES</p><h1>Settings.</h1><p className="subheading">Manage your workspace, privacy and subscription.</p></div><span className="saved-indicator">{planTier} plan</span></div>
             <section className="panel-card settings-panel"><div className="settings-section-head"><div><h2>Workspace identity</h2><p>Choose the name shown in your sidebar. This is your private workspace, not a shared Manchester Tech Society account.</p></div></div><label className="form-field settings-workspace-name"><span>Workspace name</span><input value={workspaceName} onChange={e=>setWorkspaceName(e.target.value.slice(0,60))} maxLength={60} placeholder="e.g. My organisation workspace"/></label></section>
-            <section className="panel-card settings-panel"><div className="settings-section-head"><div><h2>Your plan</h2><p>Choose the Matchwork experience to preview. These plans are not connected to billing.</p></div><span className="demo-plan-tag">DEMO MODE · NO PAYMENT</span></div>
-              <div className="plan-grid"><article className={planTier==="Free"?"plan-card selected":"plan-card"}><div className="plan-card-head"><div><p className="eyebrow">STARTER</p><h3>Free</h3></div><strong>£0<span>/month</span></strong></div><p className="plan-description">Explore partner discovery and manage a focused shortlist.</p><ul><li>5 live research attempts per month (early access)</li><li>Estimated candidate relevance scoring</li><li>Cited candidate profiles and public professional contact routes</li><li>Save up to 25 prospects</li><li>Editable outreach drafts and copy-to-clipboard</li><li>One workspace and partnership pipeline</li></ul><button className={planTier==="Free"?"button button-primary":"button button-secondary"} onClick={()=>{setPlanTier("Free");setTrialSelected(false);notify("Free plan selected — demonstration only");}}>{planTier==="Free"?"Current selection":"Choose Free"}</button></article>
-              <article className={planTier==="Premium"?"plan-card premium selected":"plan-card premium"}><div className="plan-card-head"><div><p className="eyebrow">MORE INTELLIGENCE</p><h3>Premium</h3></div><strong>£5<span>/month</span></strong></div><p className="plan-description">Everything in Free, with more research capacity and room to grow your pipeline.</p><ul><li>Everything included in Free</li><li>30 live research attempts per month (future proposal; not active)</li><li>Unlimited saved prospects (proposed)</li><li>CSV export of your partnership pipeline (available during early access)</li></ul><button className={planTier==="Premium"?"button button-primary":"button button-secondary"} onClick={()=>openPremiumInterest(false)}>{planTier==="Premium"?"Premium interest form ↗":"I’m interested in Premium ↗"}</button><button className="trial-button" onClick={()=>openPremiumInterest(true)}>Register interest in a 1-month free trial ↗</button><small className="trial-note">After the trial, the proposed price is £5/month. This prototype does not collect card details, start a real trial or charge you.</small></article></div>
-              <div className="plan-usage"><span>Research attempts used this month</span><strong>{researchUsage.month===new Date().toISOString().slice(0,7)?researchUsage.count:0} / 5</strong></div>
-              <p className="plan-limit-note">Early access: 5 attempts per month for every account. Premium selection does not increase the research allowance. {planTier==="Free"?(25-customOrgs.length)+" saved prospect slots remaining.":"Unlimited saved prospects are enabled in this demonstration."}</p>
-              <div className="settings-note"><strong>Subscription status</strong><p>{planTier==="Premium"?(trialSelected?"Premium · one-month trial selected (visual demo)":"Premium selected (visual demo)"):"Free plan selected"}.</p><p>No payment provider is connected. Plan selection only changes this demonstration interface; no subscription or charge is created.</p></div>
+            <section className="panel-card settings-panel"><div className="settings-section-head"><div><h2>Your subscription</h2><p>Start free. Upgrade through secure Stripe Checkout when you're ready.</p></div><span className="demo-plan-tag">{billing?.configured?"BILLING ENABLED":"BILLING NOT CONFIGURED"}</span></div>
+              <div className="plan-grid"><article className={planTier==="Free"?"plan-card selected":"plan-card"}><div className="plan-card-head"><div><p className="eyebrow">STARTER</p><h3>Free</h3></div><strong>£0<span>/month</span></strong></div><ul><li>5 monthly research attempts</li><li>25 saved prospects</li><li>Evidence-backed discovery</li><li>Private partnership pipeline</li></ul>{planTier==="Free"&&<span>Current plan</span>}</article>
+              <article className={planTier==="Premium"?"plan-card premium selected":"plan-card premium"}><div className="plan-card-head"><div><p className="eyebrow">PRO</p><h3>Premium</h3></div><strong>£5<span>/month</span></strong></div><p>{billing?.trialUsed?"Monthly subscription":"Three months free for eligible new subscribers, then £5/month."}</p><ul><li>30 monthly research attempts</li><li>Unlimited saved prospects</li><li>CSV export with source links and follow-ups</li><li>Everything in Free</li></ul>{planTier==="Free"&&(!billing?.hasCustomer||["free","canceled","incomplete_expired"].includes(billing.status))&&<Button disabled={!billing?.configured||billingBusy} onClick={()=>void openBilling("checkout")}>{billingBusy?"Opening…":billing?.trialUsed?"Subscribe for £5/month":"Start three-month free trial"}</Button>}{billing?.hasCustomer&&<Button variant="secondary" disabled={!billing.configured||billingBusy} onClick={()=>void openBilling("portal")}>Manage billing ↗</Button>}<small className="trial-note">Card required for trial. Cancel before the trial ends to avoid the first charge. Renews monthly unless cancelled. Global research capacity also applies.</small></article></div>
+              <div className="plan-usage"><span>Research attempts used this month</span><strong>{researchUsage.month===new Date().toISOString().slice(0,7)?researchUsage.count:0} / {planTier==="Premium"?30:5}</strong></div><div className="settings-note"><strong>Subscription status: {billing?.status||"Free / loading"}</strong>{billing?.entitledUntil&&<p>{billing.cancelAtPeriodEnd?"Access ends":"Current access until"} {new Date(billing.entitledUntil).toLocaleDateString("en-GB")}.</p>}<p>Access is based on server-verified Stripe subscription status, not a plan selection.</p></div>{billingError&&<p role="alert" className="research-error">{billingError}</p>}
             </section>
-            <section className="panel-card settings-panel"><div className="settings-section-head"><div><h2>Privacy & account</h2><p>Review how your workspace information is handled.</p></div></div><div className="settings-note"><strong>Workspace data</strong><p>Your event briefs, saved prospects, notes and plan preference are stored in your user-scoped workspace. Research sources are public webpages; saved profiles should be verified before outreach.</p><p>Matchwork does not send emails or contact prospects automatically.</p></div><div className="settings-actions"><Button variant="secondary" onClick={()=>setShowPrivacyInfo(v=>!v)}>{showPrivacyInfo?"Hide consent details":"Review consent information"}</Button><Button variant="secondary" onClick={signOut}>Sign out</Button></div>{showPrivacyInfo&&<div className="privacy-detail"><strong>Account consent</strong><p>At sign-up, you agreed that Matchwork may process your account details and the event, prospect and contact information you submit to provide your private workspace and partnership research.</p><p>Your workspace is private to your signed-in account. Matchwork does not sell your information, share your private workspace with other users, or contact prospects on your behalf. Public webpages may be processed to create research summaries. You remain responsible for checking information before outreach.</p><p>To withdraw consent and stop using the workspace, sign out and contact the Matchwork operator to request account/data deletion. A self-service deletion control is not yet available in this demonstration.</p></div>}</section>
+            <section className="panel-card settings-panel"><div className="settings-section-head"><div><h2>Privacy & account</h2><p>Review how your workspace information is handled.</p></div></div><div className="settings-note"><strong>Workspace data</strong><p>Your event briefs, saved prospects, notes and subscription status is managed separately; workspace details are stored in your user-scoped workspace. Research sources are public webpages; saved profiles should be verified before outreach.</p><p>Matchwork does not send emails or contact prospects automatically.</p></div><div className="settings-actions"><Button variant="secondary" onClick={()=>setShowPrivacyInfo(v=>!v)}>{showPrivacyInfo?"Hide consent details":"Review consent information"}</Button><Button variant="secondary" onClick={signOut}>Sign out</Button></div>{showPrivacyInfo&&<div className="privacy-detail"><strong>Account consent</strong><p>At sign-up, you agreed that Matchwork may process your account details and the event, prospect and contact information you submit to provide your private workspace and partnership research.</p><p>Your workspace is private to your signed-in account. Matchwork does not sell your information, share your private workspace with other users, or contact prospects on your behalf. Public webpages may be processed to create research summaries. You remain responsible for checking information before outreach.</p><p>To withdraw consent and stop using the workspace, sign out and contact the Matchwork operator to request account/data deletion. A self-service deletion control is not yet available in this demonstration.</p></div>}</section>
           </>}
           {screen === "Event brief" && <>
             <div className="page-heading"><div><p className="eyebrow">MATCHING CONTEXT</p><h1>Shape your brief.</h1><p className="subheading">Give the matching engine the context behind your event and the relationships you want to build.</p></div><span className="saved-indicator">● Changes update your shortlist</span></div>
