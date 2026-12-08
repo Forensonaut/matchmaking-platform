@@ -13,7 +13,7 @@ Matchwork helps event organisers discover potential sponsors, mentors, judges, s
 - Save selected prospects to a private Organisations list.
 - Track prospects through a simple pipeline: Shortlisted, Contacted, In conversation and Confirmed.
 - Keep contact notes and editable outreach drafts. Messages are copied manually; Matchwork does not send emails.
-- Export the pipeline to CSV where the selected plan permits it.
+- Export the pipeline to CSV during early access.
 
 Matchwork is an early-stage MVP. Research recommendations are leads to investigate, not confirmed offers or evidence that a person is available or willing to partner.
 
@@ -57,6 +57,12 @@ Set these in `.env.local` for local development and in the hosting provider's se
 
 The OpenRouter key is a server-side secret. Do not prefix it with `NEXT_PUBLIC_`, commit it, or expose it in browser code. Never use a Supabase service-role key in the client. The checked-in `.env.example` contains placeholders, not working credentials.
 
+## Launch branch setup
+
+Before deploying this version, apply `supabase/migrations/20261208_research_usage.sql` **after** the workspace migration. Research intentionally fails closed if the quota function is unavailable. Every account has 5 monthly research attempts during early access, plus a global 100-attempt daily cap. Failed provider attempts count because they may incur costs. Premium interest does not unlock additional research. Configure a separate OpenRouter spending cap before public promotion. `OPENROUTER_MODEL` optionally overrides the existing model identifier.
+
+The pipeline now supports manually scheduled follow-up dates, a current-stage snapshot, and CSV export including follow-ups, notes and source URLs. These are user-recorded stages, not verified conversion rates.
+
 ## Supabase setup
 
 1. Create a Supabase project and enable Google under **Authentication → Providers**.
@@ -93,12 +99,12 @@ The current demonstration tiers are:
 
 | Plan | Research searches | Saved prospects |
 | --- | ---: | ---: |
-| Free | 5 per calendar month | Up to 25 |
-| Premium | 30 per calendar month | Unlimited |
+| Free / early access | 5 attempts per calendar month | Up to 25 |
+| Premium (proposal) | 30 per calendar month (not active) | Unlimited in demo |
 
 Premium is a proposed £5/month tier. The current Premium interest form is a lead-collection flow only: there is no payment processing, paid subscription, card collection or activated one-month trial.
 
-Research usage is stored in each user's workspace JSON. The current read-then-update counter is not concurrency-safe; simultaneous requests may race. It is suitable only for an MVP/pilot and should be replaced with atomic database-side quota enforcement before commercial launch. The deployment owner also pays for OpenRouter usage, so provider spending and abuse controls must be monitored.
+Research usage is stored in the protected `research_usage` table and reserved atomically before the provider request. The deployment owner also pays for OpenRouter usage, so provider spending and abuse controls must be monitored.
 
 ## Project status
 
@@ -113,7 +119,7 @@ Implemented:
 Not implemented:
 - Shared team workspaces and role-based collaboration
 - Normalised relational CRM for partners, people and evidence
-- Atomic quota enforcement and production-grade global rate limiting
+- Production monitoring and provider-level spend limits
 - Outreach sending and response tracking
 - Real Premium billing or subscription activation
 

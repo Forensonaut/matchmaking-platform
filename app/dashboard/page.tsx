@@ -184,7 +184,7 @@ export default function Home() {
         if (Array.isArray(workspace.customOrgs)) setCustomOrgs(workspace.customOrgs.filter((o:any)=>!new Set(["Northstar Cloud","GreenGrid Energy","Founders Network","Orbit Foundry","BrightPath Learning","Northern Makers Guild","Responsible AI Lab","Impact Collective","Pixel Studio","Data for Good","Civic Futures"]).has(String(o?.name||""))));
         if (workspace.planTier === "Free" || workspace.planTier === "Premium") setPlanTier(workspace.planTier);
         if (typeof workspace.trialSelected === "boolean") setTrialSelected(workspace.trialSelected);
-        if (workspace.researchUsage && typeof workspace.researchUsage.count === "number") { const month=new Date().toISOString().slice(0,7); setResearchUsage(workspace.researchUsage.month===month?workspace.researchUsage:{month,count:0}); }
+        // Research usage is loaded from a separate protected counter.
         if (workspace.contactNotes) setContactNotes(workspace.contactNotes);
         if (workspace.followUps && typeof workspace.followUps === "object") setFollowUps(workspace.followUps);
       }
@@ -192,11 +192,11 @@ export default function Home() {
       setWorkspaceLoading(false);
     });
     return () => { active = false; };
-  }, [supabase, authUser]);
+  }, [supabase, authUser?.id]);
 
   useEffect(() => {
     if (!supabase || !authUser || !hydrated) return;
-    const workspace = { brief, saved, stages, feedback: feedbackReasons, customOrgs, contactNotes, followUps, planTier, trialSelected, researchUsage, workspaceName };
+    const workspace = { brief, saved, stages, feedback: feedbackReasons, customOrgs, contactNotes, followUps, planTier, trialSelected, workspaceName };
     const timeout = window.setTimeout(async () => {
       const { error } = await supabase.from("workspace_state").upsert(
         { user_id: authUser.id, workspace, updated_at: new Date().toISOString() },
@@ -206,7 +206,7 @@ export default function Home() {
       else setSyncError("");
     }, 700);
     return () => window.clearTimeout(timeout);
-  }, [supabase, authUser, hydrated, brief, saved, stages, feedbackReasons, customOrgs, contactNotes, followUps, planTier, trialSelected, researchUsage, workspaceName]);
+  }, [supabase, authUser, hydrated, brief, saved, stages, feedbackReasons, customOrgs, contactNotes, followUps, planTier, trialSelected, workspaceName]);
 
   async function signInWithGoogle() {
     if (!supabase) return;
@@ -249,15 +249,22 @@ export default function Home() {
   const dueFollowUps = pipeline.filter(o => isFollowUpDue(followUps[o.id], stages[o.id], localDate())).length;
   const confirmedCount = pipeline.filter(o => stages[o.id] === "Confirmed").length;
   const activeCount = pipeline.filter(o => stages[o.id] === "Contacted" || stages[o.id] === "In conversation").length;
+  useEffect(() => {
+    if (!supabase || !authUser) return;
+    let active = true;
+    const month = new Date().toISOString().slice(0,7);
+    setResearchUsage({month,count:0});
+    supabase.from("research_usage").select("attempts").eq("user_id",authUser.id).eq("month",month).maybeSingle().then(({data,error}) => {
+      if(active && !error) setResearchUsage({month,count:data?.attempts ?? 0});
+    });
+    return () => { active = false; };
+  }, [supabase, authUser?.id]);
   const nav: { label: Screen; icon: string; hint?: string }[] = [
     { label: "Overview", icon: "◫" }, { label: "Research", icon: "⌕", hint: "LIVE" }, { label: "Discover", icon: "⌕" }, { label: "Organisations", icon: "▦" }, { label: "Pipeline", icon: "⇢", hint: String(pipeline.length) }, { label: "Event brief", icon: "▤" }, { label: "Settings", icon: "⚙" }
   ];
   async function runResearch(searchText = researchQuery) {
     if (researchBusy.current) return;
     const month=new Date().toISOString().slice(0,7);
-    const used=researchUsage.month===month?researchUsage.count:0;
-    const limit=planTier==="Premium"?30:5;
-    if(used>=limit){setResearchError("You have used this month's "+limit+" "+planTier+" research searches. "+(planTier==="Free"?"Choose Premium in Settings for the higher demo allowance.":"Your demo allowance resets next month."));return;}
     if (!searchText.trim()&&![brief.name,brief.description,brief.sector,brief.audience,brief.location,brief.goals].some(value=>value.trim())) {
       setResearchError("Complete your event criteria before searching.");
       return;
@@ -286,10 +293,17 @@ export default function Home() {
         status:data.status||"no_results",
         limitations:data.limitations||[]
       });
-      setResearchUsage({month,count:used+1});
+      // Usage is refreshed from the protected counter in finally.
       setScreen("Research");
     } catch (error) { setResearchError(error instanceof Error ? error.message : "Research request failed."); }
-    finally { researchBusy.current = false; setResearchLoading(false); }
+    finally {
+      try {
+        if(supabase && authUser) {
+          const {data,error}=await supabase.from("research_usage").select("attempts").eq("user_id",authUser.id).eq("month",month).maybeSingle();
+          if(!error) setResearchUsage({month,count:data?.attempts ?? 0});
+        }
+      } finally { researchBusy.current=false; setResearchLoading(false); }
+    }
   }
   function saveResearchProfile(profile:any) {
     const existing=[...orgs,...customOrgs].find(o=>o.name.toLowerCase()===String(profile.name).toLowerCase());
@@ -420,7 +434,7 @@ const premiumInterestUrl = process.env.NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL || 
               <label className="research-query-field"><span>What people are you looking for?</span><textarea rows={4} value={researchQuery} onChange={e=>setResearchQuery(e.target.value)} placeholder="e.g. AI researchers working on trustworthy AI, university hackathon judges, startup founders, technology speakers and public professional contact routes." /></label>
               <p className="research-disclaimer">Your event name, description, themes, audience, location, partner type and goals from the Event brief are included automatically.</p>
               <div className="research-search-footer"><span>Search scope is worldwide for every query. Add a location in your prompt only when you want to narrow the results.</span><Button disabled={researchLoading} onClick={()=>runResearch()}>{researchLoading ? "Searching…" : "⌕ Research worldwide"}</Button></div>
-              <p className="research-disclaimer">Each search uses OpenRouter with live web search and GPT-6 Luna. Results are temporary; source links and professional details should be checked before outreach.</p>
+              <p className="research-disclaimer">Each research attempt uses OpenRouter with live web search. Results are temporary; source links and professional details should be checked before outreach.</p>
             </section>
             {researchError && <div className="research-error" role="alert">{researchError}</div>}
             {researchLoading && <div className="research-loading"><span className="research-spinner"/> Searching the public web and verifying source-backed people…</div>}
@@ -470,10 +484,10 @@ const premiumInterestUrl = process.env.NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL || 
             <div className="page-heading"><div><p className="eyebrow">ACCOUNT & PREFERENCES</p><h1>Settings.</h1><p className="subheading">Manage your workspace, privacy and demonstration plan.</p></div><span className="saved-indicator">{planTier} plan selected</span></div>
             <section className="panel-card settings-panel"><div className="settings-section-head"><div><h2>Workspace identity</h2><p>Choose the name shown in your sidebar. This is your private workspace, not a shared Manchester Tech Society account.</p></div></div><label className="form-field settings-workspace-name"><span>Workspace name</span><input value={workspaceName} onChange={e=>setWorkspaceName(e.target.value.slice(0,60))} maxLength={60} placeholder="e.g. My organisation workspace"/></label></section>
             <section className="panel-card settings-panel"><div className="settings-section-head"><div><h2>Your plan</h2><p>Choose the Matchwork experience to preview. These plans are not connected to billing.</p></div><span className="demo-plan-tag">DEMO MODE · NO PAYMENT</span></div>
-              <div className="plan-grid"><article className={planTier==="Free"?"plan-card selected":"plan-card"}><div className="plan-card-head"><div><p className="eyebrow">STARTER</p><h3>Free</h3></div><strong>£0<span>/month</span></strong></div><p className="plan-description">Explore partner discovery and manage a focused shortlist.</p><ul><li>5 live research searches per month (demo allowance)</li><li>GPT-6 Luna candidate relevance scoring</li><li>Cited candidate profiles and public professional contact routes</li><li>Save up to 25 prospects</li><li>Editable outreach drafts and copy-to-clipboard</li><li>One workspace and partnership pipeline</li></ul><button className={planTier==="Free"?"button button-primary":"button button-secondary"} onClick={()=>{setPlanTier("Free");setTrialSelected(false);notify("Free plan selected — demonstration only");}}>{planTier==="Free"?"Current selection":"Choose Free"}</button></article>
-              <article className={planTier==="Premium"?"plan-card premium selected":"plan-card premium"}><div className="plan-card-head"><div><p className="eyebrow">MORE INTELLIGENCE</p><h3>Premium</h3></div><strong>£5<span>/month</span></strong></div><p className="plan-description">Everything in Free, with more research capacity and room to grow your pipeline.</p><ul><li>Everything included in Free</li><li>30 live research searches per month (proposed allowance)</li><li>Unlimited saved prospects (proposed)</li><li>CSV export of your partnership pipeline (available during early access)</li></ul><button className={planTier==="Premium"?"button button-primary":"button button-secondary"} onClick={()=>openPremiumInterest(false)}>{planTier==="Premium"?"Premium interest form ↗":"I’m interested in Premium ↗"}</button><button className="trial-button" onClick={()=>openPremiumInterest(true)}>Register interest in a 1-month free trial ↗</button><small className="trial-note">After the trial, the proposed price is £5/month. This prototype does not collect card details, start a real trial or charge you.</small></article></div>
-              <div className="plan-usage"><span>Research searches used this month</span><strong>{researchUsage.month===new Date().toISOString().slice(0,7)?researchUsage.count:0} / {planTier==="Premium"?30:5}</strong></div>
-              <p className="plan-limit-note">Current plan: {planTier}. Searches use GPT-6 Luna with live web search. {planTier==="Free"?(25-customOrgs.length)+" saved prospect slots remaining.":"Unlimited saved prospects are enabled in this demonstration."}</p>
+              <div className="plan-grid"><article className={planTier==="Free"?"plan-card selected":"plan-card"}><div className="plan-card-head"><div><p className="eyebrow">STARTER</p><h3>Free</h3></div><strong>£0<span>/month</span></strong></div><p className="plan-description">Explore partner discovery and manage a focused shortlist.</p><ul><li>5 live research attempts per month (early access)</li><li>Estimated candidate relevance scoring</li><li>Cited candidate profiles and public professional contact routes</li><li>Save up to 25 prospects</li><li>Editable outreach drafts and copy-to-clipboard</li><li>One workspace and partnership pipeline</li></ul><button className={planTier==="Free"?"button button-primary":"button button-secondary"} onClick={()=>{setPlanTier("Free");setTrialSelected(false);notify("Free plan selected — demonstration only");}}>{planTier==="Free"?"Current selection":"Choose Free"}</button></article>
+              <article className={planTier==="Premium"?"plan-card premium selected":"plan-card premium"}><div className="plan-card-head"><div><p className="eyebrow">MORE INTELLIGENCE</p><h3>Premium</h3></div><strong>£5<span>/month</span></strong></div><p className="plan-description">Everything in Free, with more research capacity and room to grow your pipeline.</p><ul><li>Everything included in Free</li><li>30 live research attempts per month (future proposal; not active)</li><li>Unlimited saved prospects (proposed)</li><li>CSV export of your partnership pipeline (available during early access)</li></ul><button className={planTier==="Premium"?"button button-primary":"button button-secondary"} onClick={()=>openPremiumInterest(false)}>{planTier==="Premium"?"Premium interest form ↗":"I’m interested in Premium ↗"}</button><button className="trial-button" onClick={()=>openPremiumInterest(true)}>Register interest in a 1-month free trial ↗</button><small className="trial-note">After the trial, the proposed price is £5/month. This prototype does not collect card details, start a real trial or charge you.</small></article></div>
+              <div className="plan-usage"><span>Research attempts used this month</span><strong>{researchUsage.month===new Date().toISOString().slice(0,7)?researchUsage.count:0} / 5</strong></div>
+              <p className="plan-limit-note">Early access: 5 attempts per month for every account. Premium selection does not increase the research allowance. {planTier==="Free"?(25-customOrgs.length)+" saved prospect slots remaining.":"Unlimited saved prospects are enabled in this demonstration."}</p>
               <div className="settings-note"><strong>Subscription status</strong><p>{planTier==="Premium"?(trialSelected?"Premium · one-month trial selected (visual demo)":"Premium selected (visual demo)"):"Free plan selected"}.</p><p>No payment provider is connected. Plan selection only changes this demonstration interface; no subscription or charge is created.</p></div>
             </section>
             <section className="panel-card settings-panel"><div className="settings-section-head"><div><h2>Privacy & account</h2><p>Review how your workspace information is handled.</p></div></div><div className="settings-note"><strong>Workspace data</strong><p>Your event briefs, saved prospects, notes and plan preference are stored in your user-scoped workspace. Research sources are public webpages; saved profiles should be verified before outreach.</p><p>Matchwork does not send emails or contact prospects automatically.</p></div><div className="settings-actions"><Button variant="secondary" onClick={()=>setShowPrivacyInfo(v=>!v)}>{showPrivacyInfo?"Hide consent details":"Review consent information"}</Button><Button variant="secondary" onClick={signOut}>Sign out</Button></div>{showPrivacyInfo&&<div className="privacy-detail"><strong>Account consent</strong><p>At sign-up, you agreed that Matchwork may process your account details and the event, prospect and contact information you submit to provide your private workspace and partnership research.</p><p>Your workspace is private to your signed-in account. Matchwork does not sell your information, share your private workspace with other users, or contact prospects on your behalf. Public webpages may be processed to create research summaries. You remain responsible for checking information before outreach.</p><p>To withdraw consent and stop using the workspace, sign out and contact the Matchwork operator to request account/data deletion. A self-service deletion control is not yet available in this demonstration.</p></div>}</section>

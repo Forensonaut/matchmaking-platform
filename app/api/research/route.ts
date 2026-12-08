@@ -232,22 +232,7 @@ export async function POST(request: NextRequest) {
     global: { headers: { Authorization: "Bearer " + token } },
     auth: { persistSession: false, autoRefreshToken: false }
   });
-  const { data: workspaceRow, error: workspaceError } = await db
-    .from("workspace_state").select("workspace").eq("user_id", user.id).maybeSingle();
-  if (workspaceError) {
-    return NextResponse.json({ error: "Could not check your plan usage: " + workspaceError.message }, { status: 503 });
-  }
-
-  const workspace = (workspaceRow?.workspace || {}) as Record<string, any>;
-  const planTier = workspace.planTier === "Premium" ? "Premium" : "Free";
-  const month = new Date().toISOString().slice(0, 7);
-  const previous = workspace.researchUsage?.month === month ? Number(workspace.researchUsage?.count) || 0 : 0;
-  const limit = planTier === "Premium" ? 30 : 5;
-  if (previous >= limit) {
-    return NextResponse.json({
-      error: "You have used all " + limit + " " + planTier + " research searches for this month."
-    }, { status: 429 });
-  }
+  // Usage is reserved atomically after input validation.
 
   // Accept the documented variable plus common Vercel naming conventions.
   const key = [process.env.open_router_key, process.env.OPENROUTER_API_KEY, process.env.OPEN_ROUTER_KEY]
@@ -265,6 +250,7 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({error:"Invalid request body."},{status:400});
   const query = typeof body.query === "string" ? body.query.trim() : "";
   const event = body.eventBrief && typeof body.eventBrief === "object" && !Array.isArray(body.eventBrief)
     ? body.eventBrief as Record<string, unknown>
@@ -277,13 +263,23 @@ export async function POST(request: NextRequest) {
   const location = field("location");
   const partnerType = field("partnerType");
   const goals = field("goals");
+  if (query.length > 2000 || [eventName,description,themes,audience,location,partnerType,goals].some(value=>value.length>2000)) return NextResponse.json({error:"Please limit each research field to 2,000 characters."},{status:400});
   const hasEventCriteria = [eventName, description, themes, audience, location, goals].some(Boolean);
   if ((!query || query.length < 8) && !hasEventCriteria) {
     return NextResponse.json({ error: "Complete your event criteria or add a search preference." }, { status: 400 });
   }
+  const { data: reservation, error: quotaError } = await db.rpc("reserve_research_attempt");
+  if (quotaError) {
+    console.error("[partnership-research] quota reservation failed", quotaError.code);
+    return NextResponse.json({error:"Research usage controls are unavailable. Please try again later."},{status:503});
+  }
+  if (reservation !== "allowed") return NextResponse.json({error:reservation==="global_limit"?"The early-access research capacity is full today. Please try tomorrow.":"You have used your 5 monthly early-access research attempts."},{status:429});
+  const sponsorFocus = partnerType === "sponsorship" || /\bsponsors?(hip)?\b/i.test(query);
   const chatbotFocus = /chatbots?|conversational ai|chatbot|large language models?|\bllms?\b/i
     .test([query, description, themes, goals].join(" "));
-  const domainDirective = chatbotFocus
+  const domainDirective = sponsorFocus
+    ? "Prioritize organisations with documented sponsorship of comparable events, recruitment or community programmes, and named partnership, marketing or university-relations contacts at those organisations. Prefer actual historical sponsorship evidence over generic industry similarity. Do not assume a budget or willingness to sponsor."
+    : chatbotFocus
     ? `For chatbot or LLM events, search specifically for hands-on chatbot builders, conversational-AI/NLP and LLM application engineers, chatbot product founders, and people with evidence of mentoring or judging chatbot projects. Prioritize chatbot-specific work over broad AI/ML or software experience; treat broader experience as adjacent and score it lower. Search phrases to try include "${location} chatbot hackathon judge", "${location} conversational AI mentor", and "${location} LLM chatbot developer".`
     : "Prioritize people whose demonstrated work directly matches the event's stated sector, partnership role and requested contribution. Treat adjacent expertise as a weaker match and explain the gap.";
   const brief = `Run a live web search now. Find real, named individual professionals for this partnership opportunity. Search for people, not generic company lists; include an organisation only to identify a specific person.
@@ -317,7 +313,7 @@ Treat an explicitly stated must-have as mandatory; treat other details as prefer
         "X-Title": "Matchwork Partnership Discovery"
       },
       body: JSON.stringify({
-        model: "openai/gpt-6-luna",
+        model: process.env.OPENROUTER_MODEL?.trim() || "openai/gpt-6-luna",
         temperature: 0.2,
         max_tokens: 7000,
         plugins: [{
@@ -335,7 +331,8 @@ Treat an explicitly stated must-have as mandatory; treat other details as prefer
           { role: "user", content: brief }
         ]
       }),
-      cache: "no-store"
+      cache: "no-store",
+      signal: AbortSignal.timeout(45000)
     });
 
     if (!response.ok) {
@@ -344,12 +341,12 @@ Treat an explicitly stated must-have as mandatory; treat other details as prefer
         console.error("[partnership-research] OpenRouter HTTP error", response.status, detail);
       }
       const message = response.status === 401
-        ? "OpenRouter rejected the API key supplied by Vercel. In Project Settings → Environment Variables, check that open_router_key (or OPENROUTER_API_KEY / OPEN_ROUTER_KEY) contains the complete active OpenRouter key with no quotes or extra spaces, is enabled for Production, and then redeploy."
+        ? "Research provider authentication failed. Please contact the Matchwork operator."
         : response.status === 402
           ? "OpenRouter credits are insufficient for this search."
           : response.status === 429
             ? "OpenRouter rate limit reached. Try again later."
-            : "OpenRouter research failed (" + response.status + "): " + detail;
+            : "The research provider is temporarily unavailable. Please try again later.";
       return NextResponse.json({ error: message }, { status: response.status === 429 ? 429 : 502 });
     }
 
@@ -377,21 +374,13 @@ Treat an explicitly stated must-have as mandatory; treat other details as prefer
         status: results.status
       });
     }
-    const nextWorkspace = { ...workspace, researchUsage: { month, count: previous + 1 } };
-    const { error: usageError } = await db.from("workspace_state").upsert(
-      { user_id: user.id, workspace: nextWorkspace, updated_at: new Date().toISOString() },
-      { onConflict: "user_id" }
-    );
-    if (usageError) {
-      return NextResponse.json({ error: "Research completed but usage could not be saved: " + usageError.message }, { status: 503 });
-    }
     return NextResponse.json(results);
   } catch (error) {
     if (process.env.NODE_ENV === "development") {
       console.error("[partnership-research] Request failed", error);
     }
     return NextResponse.json({
-      error: error instanceof Error ? error.message : "Research search failed."
+      error: error instanceof Error && error.name === "TimeoutError" ? "Research timed out. Try a more focused query." : "Research could not be completed. Please try again later."
     }, { status: 502 });
   }
 }
