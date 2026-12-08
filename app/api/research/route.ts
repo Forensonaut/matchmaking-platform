@@ -1,32 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { adminDatabase } from "@/lib/supabase/admin";
 import { getAuthenticatedUser } from "@/lib/supabase/auth";
 import { normalizeResearchResponse } from "@/lib/research";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
-const prompt = `You are a partnership discovery agent responsible for retrieving real, relevant individuals whom organisations can approach for potential collaborations, including sponsorships, judging, mentoring, speaking engagements and other partnerships.
+const prompt = `You are a partnership discovery agent responsible for retrieving real, relevant organisations and individual professionals whom event teams can approach for potential collaborations, including sponsorships, judging, mentoring, speaking engagements and other partnerships.
 
 ### Retrieval instructions
 
 - Analyse the organisation's description, event details, partnership requirements and additional free-text preferences.
 - Distinguish mandatory requirements from desirable preferences.
-- Search available databases and credible public sources for suitable individuals.
+- Search credible public sources for suitable organisations or individuals according to the requested role.
 - Prioritise relevant expertise, professional experience, previous event involvement, community engagement and geographical accessibility.
 - Consider both professional suitability and potential mutual benefits.
-- Retrieve individuals from diverse organisations rather than disproportionately favouring prominent individuals or large companies.
-- For sponsorship opportunities, prioritise individuals responsible for partnerships, marketing, sponsorships or community engagement.
+- Retrieve prospects from diverse organisations rather than disproportionately favouring prominent individuals or large companies.
+- For sponsorship opportunities, prioritise organisations with actual sponsorship or partnership evidence; named professional contacts are optional, not required. For judge, mentor and speaker roles, prefer individuals.
 
 ### Verification requirements
 
-- Every individual must be real and supported by verifiable sources.
-- Verify their current professional position wherever possible.
+- Every prospect must be real and supported by verifiable sources.
+- Verify a person's current position wherever possible. For organisations, use official organisation names, set job_title to null, and do not claim current employment.
 - Never fabricate names, employment, experience, contact information or source URLs.
 - Only provide publicly available professional contact information.
 - Distinguish verified information from inferred suitability.
 - Do not interpret professional relevance as willingness to participate.
-- Return fewer candidates if insufficient verified individuals are available.
+- Return fewer candidates if insufficient verified prospects are available.
 - Use null for unavailable information and empty arrays for unavailable collections.
 - If search tools or candidate databases are unavailable, return an empty candidates array with an appropriate status.
 
@@ -41,6 +42,7 @@ Rank candidates by relevance score in descending order. The relevance score repr
   "total_candidates": 0,
   "candidates": [
     {
+      "entity_type": "person",
       "full_name": "",
       "job_title": "",
       "company": "",
@@ -93,7 +95,7 @@ Allowed verification confidence values: high, medium, low.
 
 All relevance scores must be integers between 0 and 100. The total_candidates field must equal the number of returned candidates. The displayed structure is a schema example, not candidate data. Never return placeholder candidates.
 
-Only return people supported by citations from the web search. Set current_employment_verified to true only when the cited source verifies both their position and organisation.`;
+Use entity_type "organisation" for a company, institution or group and "person" for an individual. full_name is the official name of that entity. Only return prospects supported by citations from the web search. Set current_employment_verified to true only when the cited source verifies both their position and organisation.`;
 
 const nullableString = { type: ["string", "null"] };
 const stringArray = { type: "array", items: { type: "string" } };
@@ -109,6 +111,7 @@ const objectSchema = {
         type: "object",
         additionalProperties: false,
         properties: {
+          entity_type: { type: "string", enum: ["person", "organisation"] },
           full_name: { type: "string" },
           job_title: nullableString,
           company: nullableString,
@@ -181,7 +184,7 @@ const objectSchema = {
           }
         },
         required: [
-          "full_name", "job_title", "company", "location", "professional_summary",
+          "entity_type", "full_name", "job_title", "company", "location", "professional_summary",
           "expertise", "recommended_role", "previous_engagements", "matching", "contact",
           "verification"
         ]
@@ -221,33 +224,9 @@ export async function POST(request: NextRequest) {
   const user = await getAuthenticatedUser(request);
   if (!user) return NextResponse.json({ error: "Sign in to use live research." }, { status: 401 });
 
-  const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1] || "";
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!supabaseUrl || !anonKey) {
-    return NextResponse.json({ error: "Workspace storage is not configured." }, { status: 503 });
-  }
-
-  const db = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: "Bearer " + token } },
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
-  const { data: workspaceRow, error: workspaceError } = await db
-    .from("workspace_state").select("workspace").eq("user_id", user.id).maybeSingle();
-  if (workspaceError) {
-    return NextResponse.json({ error: "Could not check your plan usage: " + workspaceError.message }, { status: 503 });
-  }
-
-  const workspace = (workspaceRow?.workspace || {}) as Record<string, any>;
-  const planTier = workspace.planTier === "Premium" ? "Premium" : "Free";
-  const month = new Date().toISOString().slice(0, 7);
-  const previous = workspace.researchUsage?.month === month ? Number(workspace.researchUsage?.count) || 0 : 0;
-  const limit = planTier === "Premium" ? 30 : 5;
-  if (previous >= limit) {
-    return NextResponse.json({
-      error: "You have used all " + limit + " " + planTier + " research searches for this month."
-    }, { status: 429 });
-  }
+  let db;
+  try { db=adminDatabase(); } catch { return NextResponse.json({error:"Research service configuration is incomplete."},{status:503}); }
+  // Usage is reserved atomically after input validation.
 
   // Accept the documented variable plus common Vercel naming conventions.
   const key = [process.env.open_router_key, process.env.OPENROUTER_API_KEY, process.env.OPEN_ROUTER_KEY]
@@ -259,12 +238,13 @@ export async function POST(request: NextRequest) {
     }, { status: 503 });
   }
 
-  let body: { query?: unknown; eventBrief?: unknown };
+  let body: { query?: unknown; eventBrief?: unknown; mode?: unknown };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({error:"Invalid request body."},{status:400});
   const query = typeof body.query === "string" ? body.query.trim() : "";
   const event = body.eventBrief && typeof body.eventBrief === "object" && !Array.isArray(body.eventBrief)
     ? body.eventBrief as Record<string, unknown>
@@ -277,16 +257,27 @@ export async function POST(request: NextRequest) {
   const location = field("location");
   const partnerType = field("partnerType");
   const goals = field("goals");
+  if (query.length > 2000 || [eventName,description,themes,audience,location,partnerType,goals].some(value=>value.length>2000)) return NextResponse.json({error:"Please limit each research field to 2,000 characters."},{status:400});
   const hasEventCriteria = [eventName, description, themes, audience, location, goals].some(Boolean);
   if ((!query || query.length < 8) && !hasEventCriteria) {
     return NextResponse.json({ error: "Complete your event criteria or add a search preference." }, { status: 400 });
   }
+  const { data: reservation, error: quotaError } = await db.rpc("reserve_research_attempt",{p_user_id:user.id});
+  if (quotaError) {
+    console.error("[partnership-research] quota reservation failed", quotaError.code);
+    return NextResponse.json({error:"Research usage controls are unavailable. Please try again later."},{status:503});
+  }
+  if (reservation !== "allowed") return NextResponse.json({error:reservation==="global_limit"?"The early-access research capacity is full today. Please try tomorrow.":"You have used your monthly research allowance. Review your plan in Settings."},{status:429});
+  const sponsorFocus = body.mode === "sponsor" || partnerType === "sponsorship" || /\bsponsors?(hip)?\b/i.test(query);
   const chatbotFocus = /chatbots?|conversational ai|chatbot|large language models?|\bllms?\b/i
     .test([query, description, themes, goals].join(" "));
-  const domainDirective = chatbotFocus
+  const domainDirective = sponsorFocus
+    ? "Prioritize organisations with documented sponsorship of comparable events, recruitment or community programmes, and named partnership, marketing or university-relations contacts at those organisations. Prefer actual historical sponsorship evidence over generic industry similarity. Do not assume a budget or willingness to sponsor."
+    : chatbotFocus
     ? `For chatbot or LLM events, search specifically for hands-on chatbot builders, conversational-AI/NLP and LLM application engineers, chatbot product founders, and people with evidence of mentoring or judging chatbot projects. Prioritize chatbot-specific work over broad AI/ML or software experience; treat broader experience as adjacent and score it lower. Search phrases to try include "${location} chatbot hackathon judge", "${location} conversational AI mentor", and "${location} LLM chatbot developer".`
     : "Prioritize people whose demonstrated work directly matches the event's stated sector, partnership role and requested contribution. Treat adjacent expertise as a weaker match and explain the gap.";
-  const brief = `Run a live web search now. Find real, named individual professionals for this partnership opportunity. Search for people, not generic company lists; include an organisation only to identify a specific person.
+  const modeDirective = body.mode === "evidence" ? "Use only strong primary sources and concrete evidence. Prefer fewer results, official event pages and exact supporting excerpts." : body.mode === "expert" ? "Prioritize judges, mentors and speakers with demonstrated relevant expertise and past involvement." : "Use the event context and specific request to guide research.";
+  const brief = `Run a live web search now. ${sponsorFocus ? "Find real organisations with documented sponsorship, recruiting, community engagement or event partnership evidence. Include official contact routes where supported; do not require a named employee." : "Find real people or organisations suited to the request. For mentoring, judging and speaking, prefer named individual professionals."}
 
 EVENT
 - Name: ${eventName || "Not provided"}
@@ -301,7 +292,8 @@ PARTNERSHIP REQUEST
 - Additional preferences from the organiser: ${query || "None"}
 
 SEARCH COMMAND
-Search credible public sources for individual people who can perform the requested contribution. Prioritize current professional profiles, relevant project or product work, prior event judging/mentoring/speaking, and accessibility to the event location. ${domainDirective}
+Search credible public sources for prospects that could perform the requested contribution. For organisations, prioritize relevant past sponsorships or partnership programmes; for individuals, prioritize professional expertise and previous event involvement. ${domainDirective}
+${modeDirective}
 Treat an explicitly stated must-have as mandatory; treat other details as preferences. Distinguish direct evidence from inferred fit, return fewer people rather than weak or unverified names, and cite the source URL for every person and engagement. Do not imply willingness to participate.`;
 
   if (process.env.NODE_ENV === "development") {
@@ -317,7 +309,7 @@ Treat an explicitly stated must-have as mandatory; treat other details as prefer
         "X-Title": "Matchwork Partnership Discovery"
       },
       body: JSON.stringify({
-        model: "openai/gpt-6-luna",
+        model: process.env.OPENROUTER_MODEL?.trim() || "openai/gpt-6-luna",
         temperature: 0.2,
         max_tokens: 7000,
         plugins: [{
@@ -335,7 +327,8 @@ Treat an explicitly stated must-have as mandatory; treat other details as prefer
           { role: "user", content: brief }
         ]
       }),
-      cache: "no-store"
+      cache: "no-store",
+      signal: AbortSignal.timeout(45000)
     });
 
     if (!response.ok) {
@@ -344,12 +337,12 @@ Treat an explicitly stated must-have as mandatory; treat other details as prefer
         console.error("[partnership-research] OpenRouter HTTP error", response.status, detail);
       }
       const message = response.status === 401
-        ? "OpenRouter rejected the API key supplied by Vercel. In Project Settings → Environment Variables, check that open_router_key (or OPENROUTER_API_KEY / OPEN_ROUTER_KEY) contains the complete active OpenRouter key with no quotes or extra spaces, is enabled for Production, and then redeploy."
+        ? "Research provider authentication failed. Please contact the Matchwork operator."
         : response.status === 402
           ? "OpenRouter credits are insufficient for this search."
           : response.status === 429
             ? "OpenRouter rate limit reached. Try again later."
-            : "OpenRouter research failed (" + response.status + "): " + detail;
+            : "The research provider is temporarily unavailable. Please try again later.";
       return NextResponse.json({ error: message }, { status: response.status === 429 ? 429 : 502 });
     }
 
@@ -377,21 +370,13 @@ Treat an explicitly stated must-have as mandatory; treat other details as prefer
         status: results.status
       });
     }
-    const nextWorkspace = { ...workspace, researchUsage: { month, count: previous + 1 } };
-    const { error: usageError } = await db.from("workspace_state").upsert(
-      { user_id: user.id, workspace: nextWorkspace, updated_at: new Date().toISOString() },
-      { onConflict: "user_id" }
-    );
-    if (usageError) {
-      return NextResponse.json({ error: "Research completed but usage could not be saved: " + usageError.message }, { status: 503 });
-    }
     return NextResponse.json(results);
   } catch (error) {
     if (process.env.NODE_ENV === "development") {
       console.error("[partnership-research] Request failed", error);
     }
     return NextResponse.json({
-      error: error instanceof Error ? error.message : "Research search failed."
+      error: error instanceof Error && error.name === "TimeoutError" ? "Research timed out. Try a more focused query." : "Research could not be completed. Please try again later."
     }, { status: 502 });
   }
 }

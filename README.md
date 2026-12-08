@@ -1,125 +1,19 @@
-# Matchwork
+# Matchwork — partnership intelligence
 
-Matchwork helps event organisers discover potential sponsors, mentors, judges, speakers, researchers and strategic partners. Organisers describe an event and its requirements, then use live web research to identify relevant people and assess the evidence behind each recommendation.
+Matchwork helps event teams discover potential sponsors, mentors, judges, speakers and collaborators through live web research and manage a private partnership pipeline.
 
-**Live application:** https://matchmaking-platform-vercel-bxxnijgo0-forensonaut.vercel.app  
-**Repository:** https://github.com/Forensonaut/matchmaking-platform
+## Version 2
+- Redesigned public site and authenticated dashboard, responsive navy/violet visual system, CSS motion and reduced-motion support.
+- Google, email and SMS passwordless account entry (provider setup required).
+- AI research mode with sponsor, expert, evidence-first and balanced focus; research uses OpenRouter and source-backed results.
+- Saved prospect directory, follow-up dates, pipeline overview, premium CSV export.
+- Stripe-hosted checkout, first three calendar months free for eligible subscribers, then £5/month, payment method required. Billing portal and signed webhook; provider setup and test validation required.
+- Protected monthly research quota: 5 Free, 30 Premium, global 100 attempts/day.
 
-## What it does
-
-- Build and edit an event brief with sector, audience, location, partnership type and goals.
-- Run live, on-demand partner research using OpenRouter and web search.
-- Review candidate profiles, relevance signals, public professional contact routes and source citations.
-- Save selected prospects to a private Organisations list.
-- Track prospects through a simple pipeline: Shortlisted, Contacted, In conversation and Confirmed.
-- Keep contact notes and editable outreach drafts. Messages are copied manually; Matchwork does not send emails.
-- Export the pipeline to CSV where the selected plan permits it.
-
-Matchwork is an early-stage MVP. Research recommendations are leads to investigate, not confirmed offers or evidence that a person is available or willing to partner.
-
-## Technology
-
-- Next.js App Router, React and TypeScript
-- Tailwind CSS
-- Supabase Auth (Google OAuth) and PostgreSQL
-- OpenRouter for server-side model and live web-search requests
-- Vercel deployment
+See [v2 launch checklist](docs/V2_LAUNCH.md) for required migrations, environment, auth, Stripe and deployment setup. Do not commit secrets.
 
 ## Local development
+Node 22 recommended. Run `npm ci`, copy `.env.example` to `.env.local` and populate your own keys. Run `npm run test`, `npm run typecheck`, `npm run build`, `npm run dev`.
 
-Requires Node.js 20.9 or later.
-
-```bash
-npm install
-cp .env.example .env.local
-npm run dev
-```
-
-Open http://localhost:3000.
-
-Useful checks:
-
-```bash
-npm run typecheck
-npm run build
-```
-
-## Environment variables
-
-Set these in `.env.local` for local development and in the hosting provider's server environment for deployment.
-
-| Variable | Purpose |
-| --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase publishable/anon key |
-| `open_router_key` | Server-side OpenRouter API key |
-| `NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL` | Public Google Form opened for Premium interest |
-
-The OpenRouter key is a server-side secret. Do not prefix it with `NEXT_PUBLIC_`, commit it, or expose it in browser code. Never use a Supabase service-role key in the client. The checked-in `.env.example` contains placeholders, not working credentials.
-
-## Supabase setup
-
-1. Create a Supabase project and enable Google under **Authentication → Providers**.
-2. Configure the Google OAuth client using the callback URL shown by Supabase.
-3. In **Authentication → URL Configuration**, allow the local development URL and deployed application URL as redirect destinations.
-4. Run `supabase/migrations/20261205_workspace_state.sql` in the Supabase SQL Editor.
-5. Add the Supabase URL and publishable/anon key to `.env.local` and the Vercel project environment.
-6. Add `open_router_key` as a server-side environment variable in Vercel, then redeploy after changing deployment environment variables.
-
-The migration creates `public.workspace_state`, a per-user JSONB workspace table protected by Row Level Security (RLS). Each authenticated user can access only their own row. Google sign-in is handled by Supabase Auth.
-
-## Data and privacy model
-
-- Authentication accounts are managed by Supabase Auth.
-- Event briefs, saved prospects, pipeline stages, feedback, custom organisations and contact notes are stored in the signed-in user's `workspace_state` record.
-- Each user's workspace is private to that account under the current RLS policies. There are no shared team workspaces.
-- Live research results are temporary until a user saves a prospect. Saved profiles include the available profile data and source evidence.
-- Research requests send the submitted event brief and search preferences to the configured OpenRouter service for processing.
-- Outreach drafts are not sent automatically.
-
-The workspace is currently one JSONB document per user, not a normalised multi-tenant CRM. Team sharing, relational partner/evidence records and outreach-response tracking are not implemented.
-
-## Research and matching caveats
-
-- Research is dynamic and depends on OpenRouter model availability, web-search coverage, provider quotas and website access.
-- Candidate information and contact routes must be checked against the cited original sources before outreach. Citations support verification; they do not guarantee accuracy.
-- Relevance scores indicate estimated alignment with the event requirements. They are not probabilities of a successful partnership.
-- The dashboard's fit signals include heuristic matching. They are not a trained model and feedback does not train an AI system.
-- Research results are not a centrally maintained or exhaustive partner directory.
-
-## Plans and usage limits
-
-The current demonstration tiers are:
-
-| Plan | Research searches | Saved prospects |
-| --- | ---: | ---: |
-| Free | 5 per calendar month | Up to 25 |
-| Premium | 30 per calendar month | Unlimited |
-
-Premium is a proposed £5/month tier. The current Premium interest form is a lead-collection flow only: there is no payment processing, paid subscription, card collection or activated one-month trial.
-
-Research usage is stored in each user's workspace JSON. The current read-then-update counter is not concurrency-safe; simultaneous requests may race. It is suitable only for an MVP/pilot and should be replaced with atomic database-side quota enforcement before commercial launch. The deployment owner also pays for OpenRouter usage, so provider spending and abuse controls must be monitored.
-
-## Project status
-
-Implemented:
-- Google authentication and owner-scoped Supabase workspace persistence
-- Event brief and partner discovery interface
-- Live, authenticated research API
-- Saved prospects, pipeline stages, contact notes and CSV export
-- Per-user monthly research usage limits
-- Editable outreach drafts
-
-Not implemented:
-- Shared team workspaces and role-based collaboration
-- Normalised relational CRM for partners, people and evidence
-- Atomic quota enforcement and production-grade global rate limiting
-- Outreach sending and response tracking
-- Real Premium billing or subscription activation
-
-## Security notes
-
-- Keep all provider secrets in server-side environment variables.
-- Keep `.env.local` out of version control; it is covered by `.gitignore`.
-- Do not share access tokens, refresh tokens, OAuth client secrets or API keys in issues, commits or screenshots.
-- Review source citations and public professional contact information before using it for outreach.
+## Caveats
+Research returns potential leads, not guaranteed partnerships. Citation excerpts are not proof of all model claims. Verify candidates and contact details before outreach. Scores are estimates, not probabilities. No automatic email sending. Workspaces are private per user and not team-shared. Billing is not live until the provider configuration and test checkout are complete.

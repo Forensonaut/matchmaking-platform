@@ -106,3 +106,12 @@ test("missing web citations produce an unavailable response without placeholder 
   assert.deepEqual(result.candidates, []);
   assert.match(result.limitations[0], /citation metadata/i);
 });
+
+test("organisation candidates retain their entity type without an invented employment claim",()=>{
+  const org={...candidate("Example Foundation",83),entity_type:"organisation",job_title:"Director",company:"Example Foundation"};
+  const result=normalizeResearchResponse({status:"success",total_candidates:1,candidates:[org],limitations:[]},[{url:"https://example.org/about",title:"Example Foundation",content:"Example Foundation sponsored the Example Summit."}]);
+  assert.equal(result.total_candidates,1);
+  assert.equal(result.candidates[0].entity_type,"organisation");
+  assert.equal(result.candidates[0].job_title,null);
+  assert.equal(result.candidates[0].verification.current_employment_verified,false);
+});
