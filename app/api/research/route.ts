@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { adminDatabase } from "@/lib/supabase/admin";
 import { getAuthenticatedUser } from "@/lib/supabase/auth";
 import { normalizeResearchResponse } from "@/lib/research";
 
@@ -221,17 +221,8 @@ export async function POST(request: NextRequest) {
   const user = await getAuthenticatedUser(request);
   if (!user) return NextResponse.json({ error: "Sign in to use live research." }, { status: 401 });
 
-  const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1] || "";
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!supabaseUrl || !anonKey) {
-    return NextResponse.json({ error: "Workspace storage is not configured." }, { status: 503 });
-  }
-
-  const db = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: "Bearer " + token } },
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
+  let db;
+  try { db=adminDatabase(); } catch { return NextResponse.json({error:"Research service configuration is incomplete."},{status:503}); }
   // Usage is reserved atomically after input validation.
 
   // Accept the documented variable plus common Vercel naming conventions.
@@ -244,7 +235,7 @@ export async function POST(request: NextRequest) {
     }, { status: 503 });
   }
 
-  let body: { query?: unknown; eventBrief?: unknown };
+  let body: { query?: unknown; eventBrief?: unknown; mode?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -268,13 +259,13 @@ export async function POST(request: NextRequest) {
   if ((!query || query.length < 8) && !hasEventCriteria) {
     return NextResponse.json({ error: "Complete your event criteria or add a search preference." }, { status: 400 });
   }
-  const { data: reservation, error: quotaError } = await db.rpc("reserve_research_attempt");
+  const { data: reservation, error: quotaError } = await db.rpc("reserve_research_attempt",{p_user_id:user.id});
   if (quotaError) {
     console.error("[partnership-research] quota reservation failed", quotaError.code);
     return NextResponse.json({error:"Research usage controls are unavailable. Please try again later."},{status:503});
   }
-  if (reservation !== "allowed") return NextResponse.json({error:reservation==="global_limit"?"The early-access research capacity is full today. Please try tomorrow.":"You have used your 5 monthly early-access research attempts."},{status:429});
-  const sponsorFocus = partnerType === "sponsorship" || /\bsponsors?(hip)?\b/i.test(query);
+  if (reservation !== "allowed") return NextResponse.json({error:reservation==="global_limit"?"The early-access research capacity is full today. Please try tomorrow.":"You have used your monthly research allowance. Review your plan in Settings."},{status:429});
+  const sponsorFocus = body.mode === "sponsor" || partnerType === "sponsorship" || /\bsponsors?(hip)?\b/i.test(query);
   const chatbotFocus = /chatbots?|conversational ai|chatbot|large language models?|\bllms?\b/i
     .test([query, description, themes, goals].join(" "));
   const domainDirective = sponsorFocus
@@ -282,6 +273,7 @@ export async function POST(request: NextRequest) {
     : chatbotFocus
     ? `For chatbot or LLM events, search specifically for hands-on chatbot builders, conversational-AI/NLP and LLM application engineers, chatbot product founders, and people with evidence of mentoring or judging chatbot projects. Prioritize chatbot-specific work over broad AI/ML or software experience; treat broader experience as adjacent and score it lower. Search phrases to try include "${location} chatbot hackathon judge", "${location} conversational AI mentor", and "${location} LLM chatbot developer".`
     : "Prioritize people whose demonstrated work directly matches the event's stated sector, partnership role and requested contribution. Treat adjacent expertise as a weaker match and explain the gap.";
+  const modeDirective = body.mode === "evidence" ? "Use only strong primary sources and concrete evidence. Prefer fewer results, official event pages and exact supporting excerpts." : body.mode === "expert" ? "Prioritize judges, mentors and speakers with demonstrated relevant expertise and past involvement." : "Use the event context and specific request to guide research.";
   const brief = `Run a live web search now. Find real, named individual professionals for this partnership opportunity. Search for people, not generic company lists; include an organisation only to identify a specific person.
 
 EVENT
@@ -298,6 +290,7 @@ PARTNERSHIP REQUEST
 
 SEARCH COMMAND
 Search credible public sources for individual people who can perform the requested contribution. Prioritize current professional profiles, relevant project or product work, prior event judging/mentoring/speaking, and accessibility to the event location. ${domainDirective}
+${modeDirective}
 Treat an explicitly stated must-have as mandatory; treat other details as preferences. Distinguish direct evidence from inferred fit, return fewer people rather than weak or unverified names, and cite the source URL for every person and engagement. Do not imply willingness to participate.`;
 
   if (process.env.NODE_ENV === "development") {
