@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import AccountEntry from "./AccountEntry";
 import { csvCell, localDate, isFollowUpDue } from "@/lib/pipeline";
 import { createClient, type User } from "@supabase/supabase-js";
 import { rankPartners, type EventBrief } from "@/lib/matching";
 import type { PartnershipCandidate } from "@/lib/research";
 
-type Screen = "Overview" | "Research" | "Discover" | "Organisations" | "Pipeline" | "Event brief" | "Settings";
+type Screen = "Overview" | "AI mode" | "Research" | "Discover" | "Organisations" | "Pipeline" | "Event brief" | "Settings";
 type Stage = "Shortlisted" | "Contacted" | "In conversation" | "Confirmed";
 
 const initial: EventBrief = { name: "", description: "", sector: "", audience: "", location: "", partnerType: "any", goals: "" };
@@ -105,7 +106,10 @@ export default function Home() {
   const [workspaceName, setWorkspaceName] = useState("Personal workspace");
   const [trialSelected, setTrialSelected] = useState(false);
   const [researchUsage, setResearchUsage] = useState<{month:string;count:number}>({month:new Date().toISOString().slice(0,7),count:0});
-  const [screen, setScreen] = useState<Screen>("Discover");
+  const [screen, setScreen] = useState<Screen>("Overview");
+  const [aiPrompt,setAiPrompt]=useState("");
+  const [aiFocus,setAiFocus]=useState("balanced");
+  const [directorySearch,setDirectorySearch]=useState("");
   const [brief, setBrief] = useState<EventBrief>(initial);
   const [saved, setSaved] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<Record<string, string>>({});
@@ -210,7 +214,7 @@ export default function Home() {
 
   async function signInWithGoogle() {
     if (!supabase) return;
-    if (!privacyConsent) { setAuthError("Please review and accept the data-processing consent before continuing."); return; }
+    // AccountEntry checks consent before calling this handler.
     window.localStorage.setItem("matchwork_privacy_consent_pending","true");
     setAuthError("");
     const { error } = await supabase.auth.signInWithOAuth({
@@ -260,9 +264,9 @@ export default function Home() {
     return () => { active = false; };
   }, [supabase, authUser?.id]);
   const nav: { label: Screen; icon: string; hint?: string }[] = [
-    { label: "Overview", icon: "◫" }, { label: "Research", icon: "⌕", hint: "LIVE" }, { label: "Discover", icon: "⌕" }, { label: "Organisations", icon: "▦" }, { label: "Pipeline", icon: "⇢", hint: String(pipeline.length) }, { label: "Event brief", icon: "▤" }, { label: "Settings", icon: "⚙" }
+    { label: "Overview", icon: "◫" }, { label: "AI mode", icon: "✦", hint: "AI" }, { label: "Research", icon: "⌕", hint: "LIVE" }, { label: "Discover", icon: "⌕" }, { label: "Organisations", icon: "▦" }, { label: "Pipeline", icon: "⇢", hint: String(pipeline.length) }, { label: "Event brief", icon: "▤" }, { label: "Settings", icon: "⚙" }
   ];
-  async function runResearch(searchText = researchQuery) {
+  async function runResearch(searchText = researchQuery, mode = "standard") {
     if (researchBusy.current) return;
     const month=new Date().toISOString().slice(0,7);
     if (!searchText.trim()&&![brief.name,brief.description,brief.sector,brief.audience,brief.location,brief.goals].some(value=>value.trim())) {
@@ -274,7 +278,7 @@ export default function Home() {
     try {
       const { data: { session } } = await supabase!.auth.getSession();
       if (!session?.access_token) throw new Error("Your session expired. Sign in again to run research.");
-      const response = await fetch("/api/research", { method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token}, body:JSON.stringify({query:searchText,eventBrief:brief}) });
+      const response = await fetch("/api/research", { method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token}, body:JSON.stringify({query:searchText,eventBrief:brief,mode}) });
       const responseText = await response.text();
       let data: { error?: string; candidates?: PartnershipCandidate[]; status?: string; limitations?: string[] };
       try {
@@ -391,31 +395,33 @@ const premiumInterestUrl = process.env.NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL || 
     return <main className="auth-screen"><section className="auth-card"><Mark>m</Mark><h1>{authLoading ? "Checking your session…" : "Loading your workspace…"}</h1><p>Your Matchwork data is stored in Supabase.</p></section></main>;
   }
   if (!authUser) {
-    return <main className="auth-screen"><section className="auth-card"><Mark>m</Mark><p className="eyebrow">PARTNERSHIP INTELLIGENCE</p><h1>Welcome to Matchwork.</h1><p>Sign in to access your saved organisations, research and partnership pipeline from any device.</p><label className="consent-check"><input type="checkbox" checked={privacyConsent} onChange={e=>setPrivacyConsent(e.target.checked)}/><span>I consent to Matchwork processing my account details and the event, prospect and contact information I choose to submit, so it can provide saved workspaces and partnership research. My information is not shared with other users or contacted on my behalf without my action. <a href="/privacy" target="_blank" rel="noreferrer">Privacy details</a>.</span></label><button className="button button-primary auth-google-button" onClick={signInWithGoogle} disabled={!privacyConsent}>Continue with Google</button>{authError && <p className="auth-error" role="alert">{authError}</p>}<p className="auth-help">Your workspace is stored in your private, user-scoped Supabase account. You can change your plan at any time in Settings.</p></section></main>;
+    return <AccountEntry client={supabase} onGoogle={signInWithGoogle} error={authError}/>;
   }
   if (!hydrated) {
     return <main className="auth-screen"><section className="auth-card"><Mark>m</Mark><h1>Workspace unavailable.</h1><p>{syncError || "Matchwork could not safely load your saved workspace."}</p><button className="button button-secondary" onClick={() => window.location.reload()}>Retry</button><button className="button button-quiet" onClick={signOut}>Sign out</button></section></main>;
   }
 
   return (
-    <main className="workspace">
+    <main className="workspace mw-workspace-v2">
       <aside className="sidebar">
-        <a href="/landing" className="brand-lockup"><Mark>m</Mark><span><strong>matchwork</strong><small>PARTNERSHIP INTELLIGENCE</small></span></a>
+        <a href="/" className="brand-lockup"><Mark>m</Mark><span><strong>matchwork</strong><small>PARTNERSHIP INTELLIGENCE</small></span></a>
         <button type="button" className="workspace-switch" onClick={()=>go("Settings")} aria-label="Edit workspace name"><span className="workspace-avatar">{workspaceName.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"W"}</span><span><strong>{workspaceName}</strong><small>Private workspace · Edit in Settings</small></span><span className="switch-chevron">⌄</span></button>
         <p className="nav-caption">WORKSPACE</p>
         <nav className="side-nav">{nav.map(item => <button key={item.label} onClick={() => go(item.label)} className={screen === item.label ? "nav-item active" : "nav-item"}><span className="nav-icon">{item.icon}</span><span>{item.label}</span>{item.hint && <em>{item.hint}</em>}</button>)}</nav>
         <div className="sidebar-bottom">
           <div className="help-card"><span className="help-spark">✳</span><strong>Make better introductions.</strong><p>Great partnerships start with the right context.</p><button onClick={() => go("Event brief")}>Improve your brief ↗</button></div>
           <button onClick={()=>go("Settings")} className={screen === "Settings" ? "nav-item active" : "nav-item"}><span className="nav-icon">⚙</span><span>Settings</span></button>
-          <div className="user-row"><span className="user-avatar">{(authUser.email||"U").slice(0,1).toUpperCase()}</span><span><strong>{authUser.email||"Your workspace"}</strong><small>{planTier} preview</small></span><span className="switch-chevron">•••</span></div>
+          <div className="user-row"><span className="user-avatar">{(authUser.email||"U").slice(0,1).toUpperCase()}</span><span><strong>{authUser.email||authUser.phone||"Your workspace"}</strong><small>{planTier} preview</small></span><span className="switch-chevron">•••</span></div>
         </div>
       </aside>
 
       <section className="main-panel">
-        <header className="topbar"><div className="breadcrumbs"><span>Workspace</span><b>/</b><strong>{screen}</strong></div><div className="top-actions"><span className="live-indicator"><i/> {syncError ? "Sync issue" : "Cloud workspace"}</span><button className="icon-button" aria-label="Notifications" onClick={()=>setShowNotifications(v=>!v)}>♧</button><span className="user-email">{authUser.email}</span><button className="signout-button" onClick={signOut}>Sign out</button></div></header>
+        <header className="topbar"><div className="breadcrumbs"><span>Workspace</span><b>/</b><strong>{screen}</strong></div><div className="top-actions"><span className="live-indicator"><i/> {syncError ? "Sync issue" : "Cloud workspace"}</span><button className="icon-button" aria-label="Notifications" onClick={()=>setShowNotifications(v=>!v)}>♧</button><span className="user-email">{authUser.email||authUser.phone}</span><button className="signout-button" onClick={signOut}>Sign out</button></div></header>
         <div className="content-area mw-section-enter" key={screen}>
           {syncError && <div className="research-error" role="alert">{syncError}</div>}
           {screen === "Overview" && <>
+            <div className="mw-command"><div className="mw-command-copy"><span>✦ MATCHWORK INTELLIGENCE</span><h2>Who do you want to connect with?</h2><p>Give AI mode a real partnership goal, then review cited leads and save the ones worth pursuing.</p><Button onClick={()=>go("AI mode")}>Explore AI mode ↗</Button></div><div className="mw-command-orbit" aria-hidden="true"><i/><i/><i/><b>✦</b></div></div>
+            <div className="mw-quick-grid">{[{label:"Set up your event",desc:"Define what a great partner looks like.",screen:"Event brief"},{label:"Find new prospects",desc:"Research beyond your existing contacts.",screen:"Discover"},{label:"Manage follow-ups",desc:dueFollowUps+" follow-ups due",screen:"Pipeline"}].map(item=><button key={item.label} className="mw-quick" onClick={()=>go(item.screen as Screen)}><strong>{item.label} ↗</strong><span>{item.desc}</span></button>)}</div>
             <div className="page-heading"><div><p className="eyebrow">{new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).toUpperCase()} <span>•</span> YOUR WORKSPACE</p><h1>Your partnership workspace.</h1><p className="subheading">Here’s what’s happening with your partnerships.</p></div><Button onClick={() => go("Event brief")}>＋ Create event brief</Button></div>
             <section className="event-banner"><div className="event-banner-copy"><span className="banner-kicker">ACTIVE EVENT <i/> IN PLANNING</span><h2>{brief.name || "Start with an event brief"}</h2><p>{brief.description || "Describe your event and the partners you need to begin live research."}</p><div className="banner-meta"><span>⌖ {brief.location || "Location not set"}</span><span>♧ {brief.audience || "Audience not set"}</span></div><Button variant="secondary" onClick={() => go("Event brief")}>Edit event brief ↗</Button></div><div className="banner-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="orbit-core">m</div><span className="orbit-node node-one">N</span><span className="orbit-node node-two">G</span><span className="orbit-node node-three">F</span><span className="orbit-node node-four">D</span></div></section>
             <div className="section-heading"><div><h2>Partnership overview</h2><p>Your current activity at a glance</p></div><span className="period-label">ALL TIME <span>⌄</span></span></div>
@@ -424,6 +430,10 @@ const premiumInterestUrl = process.env.NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL || 
             {rankedOrgs.length>0 && <div className="demo-controls"><span>YOUR SAVED PROSPECTS · {rankedOrgs.length}</span><button onClick={()=>{if(window.confirm("Clear your saved prospects, event brief, pipeline and notes? This cannot be undone.")) resetDemo();}}>↺ Clear workspace data</button></div>}<p className="demo-note"><span>ⓘ</span> Your workspace only shows prospects you save or add. No sample recommendations are preloaded.</p>
           </>}
 
+          {screen === "AI mode" && <>
+            <section className="mw-ai-hero"><span className="mw-ai-kicker">✦ AI RESEARCH MODE · LIVE WEB</span><h1>What partnership are you looking for?</h1><p>Describe your objective in plain English. Matchwork searches public sources, ranks potential leads and shows evidence you can review.</p><form className="mw-ai-compose" onSubmit={e=>{e.preventDefault();setResearchQuery(aiPrompt);void runResearch(aiPrompt,aiFocus);}}><label htmlFor="ai-goal">Your goal</label><textarea id="ai-goal" rows={5} maxLength={2000} placeholder="Find companies that have sponsored university AI hackathons in the UK, with relevant partnership contacts and evidence of previous support." value={aiPrompt} onChange={e=>setAiPrompt(e.target.value)} required/><div className="mw-ai-controls"><label>Research focus<select value={aiFocus} onChange={e=>setAiFocus(e.target.value)}><option value="balanced">Balanced discovery</option><option value="sponsor">Sponsor intelligence</option><option value="expert">Mentors, judges & speakers</option><option value="evidence">Evidence-first research</option></select></label><button type="submit" disabled={researchLoading||aiPrompt.trim().length<8}>✦ Run AI research ↗</button></div></form><p className="mw-ai-small">Uses one research attempt. Results are leads, not guaranteed partners. Your event brief is included.</p></section>
+            <div className="mw-ai-suggestions"><h2>Try a research goal</h2>{[["Sponsor intelligence","Find potential corporate sponsors with evidence of supporting university technology events."],["Expert discovery","Find experienced hackathon judges or mentors in applied AI with evidence of relevant projects."],["Strategic partnerships","Find organisations and professionals who collaborate with student entrepreneurship programmes."]].map(([title,prompt])=><button key={title} onClick={()=>setAiPrompt(prompt)}><strong>{title} ↗</strong><span>{prompt}</span></button>)}</div>
+          </>}
           {screen === "Research" && <>
             <div className="research-heading">
               <div><p className="eyebrow">ON-DEMAND WEB INTELLIGENCE</p><h1>Research people.</h1><p className="subheading">Find relevant people and official organization pages that identify them, including public professional contact routes.</p></div>
@@ -471,7 +481,7 @@ const premiumInterestUrl = process.env.NEXT_PUBLIC_PREMIUM_INTEREST_FORM_URL || 
           </>}
           {screen === "Organisations" && <>
             <div className="page-heading"><div><p className="eyebrow">YOUR PARTNER DIRECTORY</p><h1>Organisations.</h1><p className="subheading">Get the context you need before making an introduction.</p></div><Button onClick={() => go("Discover")}>＋ Find organisations</Button></div>
-            {selectedOrg ? <div className="profile-view"><button className="back-link" onClick={()=>setSelected(null)}>← Back to directory</button><div className="profile-hero"><Avatar org={selectedOrg}/><div><p className="eyebrow">{selectedOrg.type.toUpperCase()}</p><h2>{selectedOrg.name}</h2><p>{selectedOrg.description}</p></div><div className="profile-fit"><strong>{selectedOrg.fit}%</strong><small>ESTIMATED FIT</small></div></div><div className="profile-columns"><section className="panel-card"><h3>Areas of interest</h3><div className="tag-row">{selectedOrg.tags.map((t: string)=><span className="tag" key={t}>{t}</span>)}</div><h3 className="profile-subhead">Potential contribution</h3><p>{selectedOrg.support}</p><h3 className="profile-subhead">Location</h3><p>{selectedOrg.location}</p></section><section className="panel-card"><h3>Match context</h3><p className="profile-copy">This saved prospect may share themes with your event brief. Confirm its current priorities, eligibility and capacity directly before outreach.</p><div className="evidence-box">ⓘ {selectedOrg.evidence}</div>{Array.isArray(selectedOrg.researchSources)&&selectedOrg.researchSources.length>0&&<div className="intelligence-evidence"><h3>Saved source links</h3>{selectedOrg.researchSources.map((source:any)=><p key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.title||source.url} ↗</a></p>)}</div>}<div className="profile-actions">{customOrgs.some(o=>o.id===selectedOrg.id) && <><Button variant="secondary" onClick={()=>startEditOrganisation(selectedOrg.id)}>✎ Edit profile</Button><Button variant="quiet" onClick={()=>setDeleteConfirm(selectedOrg.id)}>Delete</Button></>}<Button onClick={()=>save(selectedOrg.id)} variant={saved.includes(selectedOrg.id)?"secondary":"primary"}>{saved.includes(selectedOrg.id)?"♥ In shortlist":"＋ Add to shortlist"}</Button><Button variant="secondary" onClick={()=>draftIntro(selectedOrg.id)}>✉ Draft introduction</Button></div></section></div></div> : <><div className="directory-toolbar"><span>{rankedOrgs.length} prospects in your directory</span><Button onClick={()=>setShowAddOrg(true)}>＋ Add organisation</Button></div>{rankedOrgs.length===0?<div className="research-empty"><h2>Your directory is empty.</h2><p>Discover partners through live research, then save the prospects you want to pursue.</p><Button onClick={()=>go("Discover")}>Discover partners ↗</Button></div>:<div className="directory-grid">{rankedOrgs.map(o=><button className="directory-card" key={o.id} onClick={()=>setSelected(o.id)}><div className="directory-card-top"><Avatar org={o}/><span className="directory-arrow">↗</span></div><strong>{o.name}</strong><small>{o.type} · {o.location}</small><p>{o.description}</p><div className="tag-row">{o.tags.slice(0,2).map((t: string)=><span className="tag" key={t}>{t}</span>)}</div><div className="directory-fit"><span>Estimated alignment</span><strong>{o.fit}%</strong></div></button>)}</div>}</>}
+            {selectedOrg ? <div className="profile-view"><button className="back-link" onClick={()=>setSelected(null)}>← Back to directory</button><div className="profile-hero"><Avatar org={selectedOrg}/><div><p className="eyebrow">{selectedOrg.type.toUpperCase()}</p><h2>{selectedOrg.name}</h2><p>{selectedOrg.description}</p></div><div className="profile-fit"><strong>{selectedOrg.fit}%</strong><small>ESTIMATED FIT</small></div></div><div className="profile-columns"><section className="panel-card"><h3>Areas of interest</h3><div className="tag-row">{selectedOrg.tags.map((t: string)=><span className="tag" key={t}>{t}</span>)}</div><h3 className="profile-subhead">Potential contribution</h3><p>{selectedOrg.support}</p><h3 className="profile-subhead">Location</h3><p>{selectedOrg.location}</p></section><section className="panel-card"><h3>Match context</h3><p className="profile-copy">This saved prospect may share themes with your event brief. Confirm its current priorities, eligibility and capacity directly before outreach.</p><div className="evidence-box">ⓘ {selectedOrg.evidence}</div>{Array.isArray(selectedOrg.researchSources)&&selectedOrg.researchSources.length>0&&<div className="intelligence-evidence"><h3>Saved source links</h3>{selectedOrg.researchSources.map((source:any)=><p key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.title||source.url} ↗</a></p>)}</div>}<div className="profile-actions">{customOrgs.some(o=>o.id===selectedOrg.id) && <><Button variant="secondary" onClick={()=>startEditOrganisation(selectedOrg.id)}>✎ Edit profile</Button><Button variant="quiet" onClick={()=>setDeleteConfirm(selectedOrg.id)}>Delete</Button></>}<Button onClick={()=>save(selectedOrg.id)} variant={saved.includes(selectedOrg.id)?"secondary":"primary"}>{saved.includes(selectedOrg.id)?"♥ In shortlist":"＋ Add to shortlist"}</Button><Button variant="secondary" onClick={()=>draftIntro(selectedOrg.id)}>✉ Draft introduction</Button></div></section></div></div> : <><div className="directory-toolbar"><span>{rankedOrgs.length} prospects in your directory</span><input aria-label="Search saved prospects" placeholder="Search saved prospects…" value={directorySearch} onChange={e=>setDirectorySearch(e.target.value)}/><Button onClick={()=>setShowAddOrg(true)}>＋ Add organisation</Button></div>{rankedOrgs.length===0?<div className="research-empty"><h2>Your directory is empty.</h2><p>Discover partners through live research, then save the prospects you want to pursue.</p><Button onClick={()=>go("Discover")}>Discover partners ↗</Button></div>:<div className="directory-grid">{rankedOrgs.filter(o=>[o.name,o.type,o.location,o.support].join(" ").toLowerCase().includes(directorySearch.toLowerCase())).map(o=><button className="directory-card" key={o.id} onClick={()=>setSelected(o.id)}><div className="directory-card-top"><Avatar org={o}/><span className="directory-arrow">↗</span></div><strong>{o.name}</strong><small>{o.type} · {o.location}</small><p>{o.description}</p><div className="tag-row">{o.tags.slice(0,2).map((t: string)=><span className="tag" key={t}>{t}</span>)}</div><div className="directory-fit"><span>Estimated alignment</span><strong>{o.fit}%</strong></div></button>)}</div>}</>}
             <p className="demo-note"><span>ⓘ</span> Your directory contains only prospects you have saved from research or added yourself.</p>
           </>}
 

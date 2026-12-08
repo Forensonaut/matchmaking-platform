@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./launch.css";
+import "./workspace-v2.css";
 
 export const metadata: Metadata = {
   title: "Matchwork — Find the right event partners",
