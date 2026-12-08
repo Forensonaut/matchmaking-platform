@@ -54,3 +54,27 @@ revoke all on function public.reserve_research_attempt(uuid) from public, anon, 
 grant execute on function public.reserve_research_attempt(uuid) to service_role;
 -- Revoke the old zero-argument RPC after the new deployment is tested:
 -- revoke execute on function public.reserve_research_attempt() from authenticated;
+
+-- Enforce saved-prospect cap on database writes. A downgrade never removes existing
+-- prospects: an over-cap account can edit or delete existing rows, but not add new IDs.
+create or replace function public.enforce_workspace_prospect_limit()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+ new_items jsonb := coalesce(new.workspace->'customOrgs','[]'::jsonb);
+ old_items jsonb := '[]'::jsonb;
+begin
+ if jsonb_typeof(new_items)<>'array' then raise exception 'Invalid saved prospect list'; end if;
+ if exists(select 1 from public.billing_accounts where user_id=new.user_id and status in ('active','trialing') and entitled_until>now()) then return new; end if;
+ if jsonb_array_length(new_items)<=25 then return new; end if;
+ if tg_op='UPDATE' then old_items:=coalesce(old.workspace->'customOrgs','[]'::jsonb); end if;
+ if jsonb_typeof(old_items)<>'array' then old_items:='[]'::jsonb; end if;
+ if exists(select 1 from jsonb_array_elements(new_items) n where n->>'id' is null or not exists(select 1 from jsonb_array_elements(old_items) o where o->>'id'=n->>'id'))
+ or jsonb_array_length(new_items)>jsonb_array_length(old_items) then
+  raise exception 'Free plan allows up to 25 saved prospects';
+ end if;
+ return new;
+end; $$;
+revoke all on function public.enforce_workspace_prospect_limit() from public, anon, authenticated;
+drop trigger if exists enforce_workspace_prospect_limit on public.workspace_state;
+create trigger enforce_workspace_prospect_limit before insert or update on public.workspace_state
+for each row execute function public.enforce_workspace_prospect_limit();

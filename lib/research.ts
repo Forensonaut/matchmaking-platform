@@ -4,6 +4,7 @@ export type PartnershipSource = {
 };
 
 export type PartnershipCandidate = {
+  entity_type?: "person" | "organisation";
   full_name: string;
   job_title: string | null;
   company: string | null;
@@ -157,8 +158,9 @@ export function normalizeResearchResponse(
       });
 
     return [{
+      entity_type: item.entity_type === "organisation" ? "organisation" : "person",
       full_name: item.full_name.trim(),
-      job_title: nullableText(item.job_title),
+      job_title: item.entity_type === "organisation" ? null : nullableText(item.job_title),
       company: nullableText(item.company),
       location: {
         city: nullableText(location.city),
@@ -184,7 +186,7 @@ export function normalizeResearchResponse(
       verification: {
         confidence: verification.confidence === "high" || verification.confidence === "medium"
           ? verification.confidence : "low",
-        current_employment_verified: currentEmploymentVerified,
+        current_employment_verified: item.entity_type !== "organisation" && currentEmploymentVerified,
         sources: citedSources
       }
     }];

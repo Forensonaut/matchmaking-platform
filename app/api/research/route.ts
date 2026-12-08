@@ -6,27 +6,27 @@ import { normalizeResearchResponse } from "@/lib/research";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const prompt = `You are a partnership discovery agent responsible for retrieving real, relevant individuals whom organisations can approach for potential collaborations, including sponsorships, judging, mentoring, speaking engagements and other partnerships.
+const prompt = `You are a partnership discovery agent responsible for retrieving real, relevant organisations and individual professionals whom event teams can approach for potential collaborations, including sponsorships, judging, mentoring, speaking engagements and other partnerships.
 
 ### Retrieval instructions
 
 - Analyse the organisation's description, event details, partnership requirements and additional free-text preferences.
 - Distinguish mandatory requirements from desirable preferences.
-- Search available databases and credible public sources for suitable individuals.
+- Search credible public sources for suitable organisations or individuals according to the requested role.
 - Prioritise relevant expertise, professional experience, previous event involvement, community engagement and geographical accessibility.
 - Consider both professional suitability and potential mutual benefits.
-- Retrieve individuals from diverse organisations rather than disproportionately favouring prominent individuals or large companies.
-- For sponsorship opportunities, prioritise individuals responsible for partnerships, marketing, sponsorships or community engagement.
+- Retrieve prospects from diverse organisations rather than disproportionately favouring prominent individuals or large companies.
+- For sponsorship opportunities, prioritise organisations with actual sponsorship or partnership evidence; named professional contacts are optional, not required. For judge, mentor and speaker roles, prefer individuals.
 
 ### Verification requirements
 
-- Every individual must be real and supported by verifiable sources.
-- Verify their current professional position wherever possible.
+- Every prospect must be real and supported by verifiable sources.
+- Verify a person's current position wherever possible. For organisations, use official organisation names, set job_title to null, and do not claim current employment.
 - Never fabricate names, employment, experience, contact information or source URLs.
 - Only provide publicly available professional contact information.
 - Distinguish verified information from inferred suitability.
 - Do not interpret professional relevance as willingness to participate.
-- Return fewer candidates if insufficient verified individuals are available.
+- Return fewer candidates if insufficient verified prospects are available.
 - Use null for unavailable information and empty arrays for unavailable collections.
 - If search tools or candidate databases are unavailable, return an empty candidates array with an appropriate status.
 
@@ -41,6 +41,7 @@ Rank candidates by relevance score in descending order. The relevance score repr
   "total_candidates": 0,
   "candidates": [
     {
+      "entity_type": "person",
       "full_name": "",
       "job_title": "",
       "company": "",
@@ -93,7 +94,7 @@ Allowed verification confidence values: high, medium, low.
 
 All relevance scores must be integers between 0 and 100. The total_candidates field must equal the number of returned candidates. The displayed structure is a schema example, not candidate data. Never return placeholder candidates.
 
-Only return people supported by citations from the web search. Set current_employment_verified to true only when the cited source verifies both their position and organisation.`;
+Use entity_type "organisation" for a company, institution or group and "person" for an individual. full_name is the official name of that entity. Only return prospects supported by citations from the web search. Set current_employment_verified to true only when the cited source verifies both their position and organisation.`;
 
 const nullableString = { type: ["string", "null"] };
 const stringArray = { type: "array", items: { type: "string" } };
@@ -109,6 +110,7 @@ const objectSchema = {
         type: "object",
         additionalProperties: false,
         properties: {
+          entity_type: { type: "string", enum: ["person", "organisation"] },
           full_name: { type: "string" },
           job_title: nullableString,
           company: nullableString,
@@ -181,7 +183,7 @@ const objectSchema = {
           }
         },
         required: [
-          "full_name", "job_title", "company", "location", "professional_summary",
+          "entity_type", "full_name", "job_title", "company", "location", "professional_summary",
           "expertise", "recommended_role", "previous_engagements", "matching", "contact",
           "verification"
         ]
@@ -274,7 +276,7 @@ export async function POST(request: NextRequest) {
     ? `For chatbot or LLM events, search specifically for hands-on chatbot builders, conversational-AI/NLP and LLM application engineers, chatbot product founders, and people with evidence of mentoring or judging chatbot projects. Prioritize chatbot-specific work over broad AI/ML or software experience; treat broader experience as adjacent and score it lower. Search phrases to try include "${location} chatbot hackathon judge", "${location} conversational AI mentor", and "${location} LLM chatbot developer".`
     : "Prioritize people whose demonstrated work directly matches the event's stated sector, partnership role and requested contribution. Treat adjacent expertise as a weaker match and explain the gap.";
   const modeDirective = body.mode === "evidence" ? "Use only strong primary sources and concrete evidence. Prefer fewer results, official event pages and exact supporting excerpts." : body.mode === "expert" ? "Prioritize judges, mentors and speakers with demonstrated relevant expertise and past involvement." : "Use the event context and specific request to guide research.";
-  const brief = `Run a live web search now. Find real, named individual professionals for this partnership opportunity. Search for people, not generic company lists; include an organisation only to identify a specific person.
+  const brief = `Run a live web search now. ${sponsorFocus ? "Find real organisations with documented sponsorship, recruiting, community engagement or event partnership evidence. Include official contact routes where supported; do not require a named employee." : "Find real people or organisations suited to the request. For mentoring, judging and speaking, prefer named individual professionals."}
 
 EVENT
 - Name: ${eventName || "Not provided"}
@@ -289,7 +291,7 @@ PARTNERSHIP REQUEST
 - Additional preferences from the organiser: ${query || "None"}
 
 SEARCH COMMAND
-Search credible public sources for individual people who can perform the requested contribution. Prioritize current professional profiles, relevant project or product work, prior event judging/mentoring/speaking, and accessibility to the event location. ${domainDirective}
+Search credible public sources for prospects that could perform the requested contribution. For organisations, prioritize relevant past sponsorships or partnership programmes; for individuals, prioritize professional expertise and previous event involvement. ${domainDirective}
 ${modeDirective}
 Treat an explicitly stated must-have as mandatory; treat other details as preferences. Distinguish direct evidence from inferred fit, return fewer people rather than weak or unverified names, and cite the source URL for every person and engagement. Do not imply willingness to participate.`;
 

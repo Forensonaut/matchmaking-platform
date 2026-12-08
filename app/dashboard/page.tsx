@@ -71,7 +71,7 @@ function toResearchProfile(candidate:PartnershipCandidate) {
  return {
   id:candidate.full_name+"-"+(candidate.company||"person"),
   name:candidate.full_name,
-  kind:"Person",
+  kind:candidate.entity_type==="organisation"?"Organisation":"Person",
   domain:candidate.company||"Company not established",
   sources,
   overview:candidate.professional_summary,
@@ -331,14 +331,14 @@ export default function Home() {
     }
   }
   function saveResearchProfile(profile:any) {
-    const existing=[...orgs,...customOrgs].find(o=>o.name.toLowerCase()===String(profile.name).toLowerCase());
+    const existing=[...orgs,...customOrgs].find(o=>o.partnershipResearch?o.partnershipResearch.full_name.toLowerCase()===String(profile.name).toLowerCase()&&(o.partnershipResearch.company||"").toLowerCase()===(profile.candidate?.company||"").toLowerCase():o.name.toLowerCase()===String(profile.name).toLowerCase());
     if(existing){notify("This organisation or person is already in your directory");return;}
     if(planTier==="Free" && customOrgs.length>=25){notify("Free plan limit: 25 saved research prospects. Choose Premium for unlimited saved prospects.");go("Settings");return;}
     const id="research-"+String(profile.id).replace(/[^a-z0-9-]/gi,"").slice(0,60);
     const tags=Array.isArray(profile.expertise)?profile.expertise:[];
     const support=Array.isArray(profile.contributions)&&profile.contributions.length?profile.contributions.join(" · "):"Potential partnership";
     const candidate=profile.candidate as PartnershipCandidate;
-    const savedProfile={id,name:profile.name,type:"Researcher",initials:String(profile.name).split(" ").slice(0,2).map((x:string)=>x[0]||"").join("").toUpperCase(),color:"mint",description:profile.overview||"Saved from live web research; verify details against sources.",tags,location:[candidate.location.city,candidate.location.country].filter(Boolean).join(", ")||"Not established",support,fit:profile.relevanceScore??0,status:"Research lead",evidence:"Live web research · "+candidate.verification.confidence+" confidence",website:candidate.contact.website_url||profile.sources?.[0]?.url||"",contacts:profile.contacts||[],researchEvidence:profile.evidence||[],researchSources:profile.sources||[],researchContext:profile.relevance||"",contactStatus:profile.contactStatus||"",partnershipResearch:candidate};
+    const savedProfile={id,name:profile.name,type:profile.kind==="Organisation"?"Organisation":"Professional",initials:String(profile.name).split(" ").slice(0,2).map((x:string)=>x[0]||"").join("").toUpperCase(),color:"mint",description:profile.overview||"Saved from live web research; verify details against sources.",tags,location:[candidate.location.city,candidate.location.country].filter(Boolean).join(", ")||"Not established",support,fit:profile.relevanceScore??0,status:"Research lead",evidence:"Live web research · "+candidate.verification.confidence+" confidence",website:candidate.contact.website_url||profile.sources?.[0]?.url||"",contacts:profile.contacts||[],researchEvidence:profile.evidence||[],researchSources:profile.sources||[],researchContext:profile.relevance||"",contactStatus:profile.contactStatus||"",partnershipResearch:candidate};
     setCustomOrgs(current=>[...current,savedProfile]);
     setStages(current=>({...current,[id]:"Shortlisted"}));
     setSaved(current=>current.includes(id)?current:[...current,id]);
@@ -376,10 +376,11 @@ export default function Home() {
   function save(id: string) { setSaved(current => current.includes(id) ? current.filter(x => x !== id) : [...current, id]); }
   function go(next: Screen) { setScreen(next); setSelected(null); }
   function addOrganisation() {
+    if(!editingOrgId && planTier==="Free" && customOrgs.length>=25){notify("Free plan limit: 25 saved prospects.");go("Settings");return;}
     if (!newOrg.name.trim() || !newOrg.description.trim()) { notify("Add a name and description first"); return; }
     const id = "custom-" + Date.now().toString(36);
     const initials = newOrg.name.trim().split(" ").slice(0,2).map(x=>x[0]).join("").toUpperCase();
-    setCustomOrgs(current=>[...current,{...newOrg,id,initials,color:"mint",tags:newOrg.tags.split(",").map(x=>x.trim()).filter(Boolean),fit:50,status:"Needs review",evidence:"User-added demo record · not independently verified"}]);
+    setCustomOrgs(current=>[...current,{...newOrg,id,initials,color:"mint",tags:newOrg.tags.split(",").map(x=>x.trim()).filter(Boolean),fit:50,status:"Needs review",evidence:"User-added record · not independently verified"}]);
     setStages(current=>({...current,[id]:"Shortlisted"}));
     setNewOrg({name:"",type:"Technology",description:"",location:"Manchester, UK",support:"Sponsorship · Mentors",tags:"Technology, Community"});
     setShowAddOrg(false); notify("Sample organisation added");
@@ -463,25 +464,25 @@ export default function Home() {
           </>}
           {screen === "Research" && <>
             <div className="research-heading">
-              <div><p className="eyebrow">ON-DEMAND WEB INTELLIGENCE</p><h1>Research people.</h1><p className="subheading">Find relevant people and official organization pages that identify them, including public professional contact routes.</p></div>
+              <div><p className="eyebrow">ON-DEMAND WEB INTELLIGENCE</p><h1>Research partners.</h1><p className="subheading">Find relevant organisations or professionals, including public contact routes and source evidence.</p></div>
               <span className="research-live"><i/> LIVE WEB SEARCH</span>
             </div>
             <section className="panel-card research-search-panel">
               <div className="research-scope-row"><div><span className="research-field-label">SEARCH SCOPE</span><strong>🌐 Worldwide</strong><small>No country restriction. Search globally by default.</small></div><span className="research-scope-tag">GLOBAL</span></div>
-              <label className="research-query-field"><span>What people are you looking for?</span><textarea rows={4} value={researchQuery} onChange={e=>setResearchQuery(e.target.value)} placeholder="e.g. AI researchers working on trustworthy AI, university hackathon judges, startup founders, technology speakers and public professional contact routes." /></label>
+              <label className="research-query-field"><span>What partners are you looking for?</span><textarea rows={4} value={researchQuery} onChange={e=>setResearchQuery(e.target.value)} placeholder="e.g. AI researchers working on trustworthy AI, university hackathon judges, startup founders, technology speakers and public professional contact routes." /></label>
               <p className="research-disclaimer">Your event name, description, themes, audience, location, partner type and goals from the Event brief are included automatically.</p>
               <div className="research-search-footer"><span>Search scope is worldwide for every query. Add a location in your prompt only when you want to narrow the results.</span><Button disabled={researchLoading} onClick={()=>runResearch()}>{researchLoading ? "Searching…" : "⌕ Research worldwide"}</Button></div>
               <p className="research-disclaimer">Each research attempt uses OpenRouter with live web search. Results are temporary; source links and professional details should be checked before outreach.</p>
             </section>
             {researchError && <div className="research-error" role="alert">{researchError}</div>}
-            {researchLoading && <div className="research-loading"><span className="research-spinner"/> Searching the public web and verifying source-backed people…</div>}
+            {researchLoading && <div className="research-loading"><span className="research-spinner"/> Searching the public web and checking source-backed prospects…</div>}
             {researchMeta && !researchLoading && <div className="research-results-heading"><div><p className="eyebrow">LIVE SEARCH OUTPUT · {researchMeta.status.replace("_"," ").toUpperCase()}</p><h2>{researchProfiles.length} partnership candidate{researchProfiles.length===1?"":"s"} ranked by relevance</h2><p>Search completed {new Date(researchMeta.searchedAt).toLocaleString()}. Scores measure alignment with your requirements, not willingness to participate.</p>{researchMeta.limitations.map((limitation,index)=><p key={index}>{limitation}</p>)}</div><span className="research-results-scope">🌐 Worldwide · Live web search</span></div>}
 
             {researchProfiles.length>0 && <><div className="intelligence-toolbar"><label>Fit<select value={profileFitFilter} onChange={e=>setProfileFitFilter(e.target.value)}><option>Any fit</option><option>High fit</option><option>Possible fit</option><option>Low fit</option></select></label><label>Minimum score<select value={profileMinScore} onChange={e=>setProfileMinScore(e.target.value)}><option value="0">0+</option><option value="40">40+</option><option value="50">50+</option><option value="60">60+</option><option value="70">70+</option><option value="80">80+</option></select></label><label>Sort by<select value={profileSort} onChange={e=>setProfileSort(e.target.value)}><option>Best fit</option><option>Strongest evidence</option><option>Lowest fit</option><option>Name A–Z</option></select></label></div><div className="intelligence-grid">{visibleResearchProfiles.length===0?<div className="research-empty">No prospects match these filters. Widen the fit threshold.</div>:visibleResearchProfiles.map((profile:any)=>{const candidate=profile.candidate;return <article className="intelligence-card" key={profile.id}>
-              <div className="intelligence-top"><span className="intelligence-kind">{candidate.job_title||"Professional"}</span><span className="intelligence-confidence">Evidence signal: {candidate.verification.confidence}{candidate.verification.current_employment_verified?" · current position verified":""}</span></div>
+              <div className="intelligence-top"><span className="intelligence-kind">{candidate.job_title||(candidate.entity_type==="organisation"?"Organisation":"Professional")}</span><span className="intelligence-confidence">Evidence signal: {candidate.verification.confidence}{candidate.verification.current_employment_verified?" · current position verified":""}</span></div>
               <div className="fit-assessment"><strong>Relevance score</strong><b>{candidate.matching.relevance_score}/100</b><div className="fit-score-track"><i style={{width:candidate.matching.relevance_score+"%"}} /></div><small>Alignment with your requirements · not probability of acceptance</small></div>
               <h3>{candidate.full_name}</h3><div className="intelligence-domain">{[candidate.company,candidate.location.city,candidate.location.country].filter(Boolean).join(" · ")||"Professional details not established"}</div>
-              <section><h4>Professional summary</h4><p>{candidate.professional_summary||"No research summary available."}</p></section>
+              <section><h4>Research summary</h4><p>{candidate.professional_summary||"No research summary available."}</p></section>
               <section><h4>Recommended role</h4><p>{candidate.recommended_role||"Not established"}</p><div className="intelligence-tags">{candidate.expertise.map((tag:string)=><span key={tag}>{tag}</span>)}</div></section>
               <section><h4>Requirements match</h4><strong>Matched</strong><div className="intelligence-tags">{candidate.matching.matched_requirements.length?candidate.matching.matched_requirements.map((item:string)=><span key={item}>{item}</span>):<em>None verified</em>}</div><strong>Not matched / not established</strong><div className="intelligence-tags">{candidate.matching.unmatched_requirements.length?candidate.matching.unmatched_requirements.map((item:string)=><span key={item}>{item}</span>):<em>None reported</em>}</div><p>{candidate.matching.reason_for_recommendation}</p></section>
               <section><h4>Potential mutual benefits</h4><div className="intelligence-tags">{candidate.matching.potential_mutual_benefits.length?candidate.matching.potential_mutual_benefits.map((item:string)=><span key={item}>{item}</span>):<em>Not established</em>}</div></section>
@@ -492,7 +493,7 @@ export default function Home() {
               <div className="intelligence-actions"><button onClick={()=>saveResearchProfile(profile)}>＋ Add to Organisations</button><button onClick={()=>draftResearchOutreach(profile)}>✉ Draft outreach</button></div><div className="intelligence-footnote">Suitability is inferred from cited public information; verify identity, current position, and availability before outreach.</div>
             </article>})}</div></>}
             {researchMeta && !researchLoading && researchProfiles.length===0 && <div className="research-empty">{researchMeta.status==="search_unavailable"?"Web search was unavailable, so no candidates are shown.":researchMeta.status==="no_results"?"No sufficiently verified candidates were found. Try broader requirements.":"No candidates matched the available verified sources."}</div>}
-            {!researchMeta && !researchLoading && <div className="research-empty research-empty-start"><span>✳</span><h2>Your people research starts here.</h2><p>Describe the people or expertise you want to find. Matchwork will search the live web for person-focused pages and show the source behind every result.</p></div>}
+            {!researchMeta && !researchLoading && <div className="research-empty research-empty-start"><span>✳</span><h2>Your partner research starts here.</h2><p>Describe the organisations or expertise you want to find. Matchwork searches the live web and shows supporting source excerpts.</p></div>}
           </>}
           {screen === "Discover" && <>
             <div className="page-heading"><div><p className="eyebrow">LIVE PARTNER DISCOVERY</p><h1>Discover partners.</h1><p className="subheading">No sample directory. Define your event criteria, then search the live public web.</p></div><Button variant="secondary" onClick={()=>go("Event brief")}>Edit criteria ↗</Button></div>
