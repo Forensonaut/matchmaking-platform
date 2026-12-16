@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "tsc --module commonjs --moduleResolution node --target es2022 --esModuleInterop --skipLibCheck --outDir .test-build tests/research-route.test.ts tests/pipeline.test.ts tests/billing.test.ts && node --test .test-build/tests/*.test.js"
+    "test": "tsc --module commonjs --moduleResolution node --target es2022 --esModuleInterop --skipLibCheck --outDir .test-build tests/research-route.test.ts tests/pipeline.test.ts tests/billing.test.ts tests/auth-flow.test.ts && node --test .test-build/tests/*.test.js",
+    "env:check": "node scripts/check-env.cjs"
   },
   "dependencies": {
     "next": "15.5.9",

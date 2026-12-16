@@ -93,14 +93,13 @@ export default function Home() {
   const supabase = useMemo(() => {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    return url && key ? createClient(url, key) : null;
+    return url && key ? createClient(url, key, {auth:{flowType:"implicit",detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}}) : null;
   }, []);
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
   const [syncError, setSyncError] = useState("");
   const [authError, setAuthError] = useState("");
-  const [privacyConsent, setPrivacyConsent] = useState(false);
   const [showPrivacyInfo, setShowPrivacyInfo] = useState(false);
   const [planTier, setPlanTier] = useState<"Free" | "Premium">("Free");
   const [workspaceName, setWorkspaceName] = useState("Personal workspace");
@@ -135,6 +134,7 @@ export default function Home() {
   const [followUps, setFollowUps] = useState<Record<string,string>>({});
   const researchBusy = useRef(false);
   const activeAccount = useRef<string|null>(null);
+  const hydratedAccount = useRef<string|null>(null);
   const [showNotifications, setShowNotifications] = useState(false);
   const [researchQuery, setResearchQuery] = useState("");
   const [researchLoading, setResearchLoading] = useState(false);
@@ -149,17 +149,23 @@ export default function Home() {
   useEffect(() => {
     if (!supabase) { setAuthLoading(false); return; }
     let active = true;
+    const params=new URLSearchParams(window.location.search);
+    const fragment=new URLSearchParams(window.location.hash.slice(1));
+    const callbackError=params.get("error_description")||fragment.get("error_description")||params.get("error")||fragment.get("error");
+    if(callbackError)setAuthError(callbackError);
     supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return;
       if (error) setAuthError(error.message);
       activeAccount.current=data.session?.user?.id??null;
       setAuthUser(data.session?.user ?? null);
       setAuthLoading(false);
-    });
+    }).catch(()=>{if(active){setAuthError("Could not restore your session. Please sign in again.");setAuthLoading(false);}});
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      activeAccount.current=session?.user?.id??null;
+      const nextId=session?.user?.id??null;
+      if(activeAccount.current!==nextId){hydratedAccount.current=null;setHydrated(false);}
+      activeAccount.current=nextId;
       setAuthUser(session?.user ?? null);
-      if (!session?.user) setHydrated(false);
+      if(session?.user)setAuthError("");
     });
     return () => { active = false; subscription.unsubscribe(); };
   }, [supabase]);
@@ -171,6 +177,8 @@ export default function Home() {
     }
     let active = true;
     setBrief(initial); setSaved([]); setStages({}); setFeedbackReasons({}); setCustomOrgs([]); setContactNotes({}); setFollowUps({}); setPlanTier("Free");  setSelected(null); setResearchProfiles([]); setResearchMeta(null); setResearchError("");
+    hydratedAccount.current=null;
+    setComposerOrg(null);setDraftMessage("");setResearchDraftMeta(null);setShowAddOrg(false);setEditingOrgId(null);setDeleteConfirm(null);setAiPrompt("");setResearchQuery("");setDirectorySearch("");setShowNotifications(false);setToast("");
     setWorkspaceLoading(true);
     setSyncError("");
     setHydrated(false);
@@ -197,6 +205,7 @@ export default function Home() {
         if (workspace.contactNotes) setContactNotes(workspace.contactNotes);
         if (workspace.followUps && typeof workspace.followUps === "object") setFollowUps(workspace.followUps);
       }
+      hydratedAccount.current=authUser.id;
       setHydrated(true);
       setWorkspaceLoading(false);
     });
@@ -204,9 +213,10 @@ export default function Home() {
   }, [supabase, authUser?.id]);
 
   useEffect(() => {
-    if (!supabase || !authUser || !hydrated) return;
+    if (!supabase || !authUser || !hydrated || hydratedAccount.current!==authUser.id) return;
     const workspace = { brief, saved, stages, feedback: feedbackReasons, customOrgs, contactNotes, followUps, workspaceName };
     const timeout = window.setTimeout(async () => {
+      if(activeAccount.current!==authUser.id||hydratedAccount.current!==authUser.id)return;
       const { error } = await supabase.from("workspace_state").upsert(
         { user_id: authUser.id, workspace, updated_at: new Date().toISOString() },
         { onConflict: "user_id" }
@@ -226,12 +236,12 @@ export default function Home() {
       provider: "google",
       options: { redirectTo: window.location.origin + "/dashboard" }
     });
-    if (error) setAuthError(error.message);
+    if (error) throw error;
   }
 
   async function signOut() {
     if (!supabase) return;
-    const { error } = await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({scope:"local"});
     if (error) setAuthError(error.message);
   }
   function notify(message: string) { setToast(message); window.setTimeout(() => setToast(""), 2400); }

@@ -13,3 +13,5 @@
 @media(prefers-reduced-motion:reduce){.mw-launch *,.mw-workspace-v2 *,.mw-auth-v2 *{animation:none!important;transition:none!important}}
 
 .mw-command-plan{margin-left:12px;color:#e6e4ff;background:none;border:0;font-size:12px;font-weight:700;text-decoration:underline;text-underline-offset:3px}.mw-command-plan:hover{color:white}.mw-command-plan:focus-visible{outline-color:white}.mw-auth-form :focus-visible{outline:3px solid #776fff;outline-offset:3px}
+
+.mw-auth-recovery{display:flex;justify-content:space-between;gap:15px;margin:8px 0 20px}.mw-auth-recovery button:disabled,.mw-auth-tabs button:disabled{opacity:.5;cursor:not-allowed}.mw-auth-form input[autocomplete=one-time-code]{letter-spacing:.16em;font-size:22px;font-weight:700}.mw-auth-form input:disabled{opacity:.7}

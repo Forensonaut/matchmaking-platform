@@ -26,3 +26,8 @@ Trial is one per billing account, ending three calendar months from checkout res
 - Confirm build and deployment logs and scan for secrets before merging.
 
 No production migrations or provider configuration are applied automatically. Do not publish until tests and integrations pass. The latest migration includes the prospect-cap trigger and billing snapshot reconciliation; rerun the whole idempotent file if an earlier v2 draft was applied.
+
+## Auth setup correction
+Use the HTML in `supabase/templates/sign-in-code.html` in BOTH Confirm signup and Magic Link templates in Authentication > Email Templates. Set the subject to Your Matchwork sign-in code. Keep the production Site URL; add exact http://localhost:3000/dashboard and your preview/production dashboard URL under Redirect URLs. OTP codes are typed into the original environment and do not redirect. Existing magic links won't turn into codes; request a new email. Built-in SMTP is restricted; configure custom SMTP for external users. Set NEXT_PUBLIC_PHONE_AUTH_ENABLED=true only after SMS delivery and rate limits are configured. Google remains available.
+
+Run `npm run env:check` to see which variables are present without printing values. For Stripe use a separate Supabase test project (apply all migrations there) and test-mode credentials; never point test Stripe at the live billing database. Local/preview use test keys, production requires live keys and BILLING_ALLOW_LIVE=true. No additional migration is required for this auth patch.

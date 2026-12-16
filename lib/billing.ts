@@ -2,7 +2,11 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { adminDatabase } from "./supabase/admin";
 type StripeObject = Record<string, any>;
 export function billingConfigured() {
-  return Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PRICE_ID && process.env.STRIPE_WEBHOOK_SECRET && process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.APP_URL);
+  const key=process.env.STRIPE_SECRET_KEY||"";
+  const live=key.startsWith("sk_live_")||key.startsWith("rk_live_");
+  const test=key.startsWith("sk_test_")||key.startsWith("rk_test_");
+  const production=process.env.VERCEL_ENV==="production";
+  return Boolean((live&&production&&process.env.BILLING_ALLOW_LIVE==="true"||test&&!production) && process.env.STRIPE_PRICE_ID && process.env.STRIPE_WEBHOOK_SECRET && process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.APP_URL);
 }
 export function appUrl() {
   const url=new URL(process.env.APP_URL || "");
