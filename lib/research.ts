@@ -4,6 +4,7 @@ export type PartnershipSource = {
 };
 
 export type PartnershipCandidate = {
+  entity_type?: "person" | "organisation";
   full_name: string;
   job_title: string | null;
   company: string | null;
@@ -104,7 +105,7 @@ export function normalizeResearchResponse(
         const key = canonicalUrl(source.url);
         const citation = key ? citedPages.get(key) : undefined;
         if (!citation) return [];
-        return [{ url: citation.url, verified_information: strings(source.verified_information) }];
+        return [{ url: citation.url, verified_information: citation.content.trim() ? [citation.content.trim().slice(0, 750)] : [] }];
       });
 
     const score = matching.relevance_score;
@@ -124,7 +125,8 @@ export function normalizeResearchResponse(
       return normalized && citedPages.has(normalized) && typeof url === "string" ? url : null;
     };
     const email = contact.professional_email;
-    const citedText = citations.map(citation => citation.content).join("\n").toLowerCase();
+    const candidateCitations = citations.filter(citation => `${citation.title} ${citation.content}`.toLowerCase().includes(name));
+    const citedText = candidateCitations.map(citation => citation.content).join("\n").toLowerCase();
     const verifiedEmail = typeof email === "string" &&
       /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) &&
       citedText.includes(email.toLowerCase()) ? email : null;
@@ -134,7 +136,7 @@ export function normalizeResearchResponse(
         const content = `${citation?.title || ""} ${citation?.content || ""}`.toLowerCase();
         const title = typeof item.job_title === "string" ? item.job_title.toLowerCase() : "";
         const company = typeof item.company === "string" ? item.company.toLowerCase() : "";
-        return Boolean(title && company && content.includes(title) && content.includes(company));
+        return Boolean(title && company && content.includes(name) && content.includes(title) && content.includes(company));
       });
 
     const previousEngagements = (Array.isArray(item.previous_engagements) ? item.previous_engagements : [])
@@ -156,8 +158,9 @@ export function normalizeResearchResponse(
       });
 
     return [{
+      entity_type: item.entity_type === "organisation" ? "organisation" : "person",
       full_name: item.full_name.trim(),
-      job_title: nullableText(item.job_title),
+      job_title: item.entity_type === "organisation" ? null : nullableText(item.job_title),
       company: nullableText(item.company),
       location: {
         city: nullableText(location.city),
@@ -183,7 +186,7 @@ export function normalizeResearchResponse(
       verification: {
         confidence: verification.confidence === "high" || verification.confidence === "medium"
           ? verification.confidence : "low",
-        current_employment_verified: currentEmploymentVerified,
+        current_employment_verified: item.entity_type !== "organisation" && currentEmploymentVerified,
         sources: citedSources
       }
     }];
@@ -192,17 +195,24 @@ export function normalizeResearchResponse(
   candidates.sort((first, second) =>
     second.matching.relevance_score - first.matching.relevance_score
   );
+  const seen = new Set<string>();
+  const uniqueCandidates = candidates.filter(candidate => {
+    const key = `${candidate.full_name.trim().toLowerCase()}|${(candidate.company || "").trim().toLowerCase()}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   const limitations = strings(value.limitations);
   if (candidates.length === 0 && citedPages.size === 0) {
     limitations.push("OpenRouter did not include web-search citation metadata. Candidates were withheld to avoid unsupported identities; retry, and check model or web-search availability if this continues.");
     return { status: "search_unavailable", total_candidates: 0, candidates, limitations };
   }
   return {
-    status: candidates.length
+    status: uniqueCandidates.length
       ? (status === "partial" ? "partial" : "success")
       : status === "search_unavailable" ? "search_unavailable" : "no_results",
-    total_candidates: candidates.length,
-    candidates,
+    total_candidates: uniqueCandidates.length,
+    candidates: uniqueCandidates,
     limitations
   };
 }
